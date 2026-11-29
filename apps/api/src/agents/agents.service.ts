@@ -3,6 +3,7 @@ import { LlmService } from '../llm/llm.service';
 import { clip, list, priority, str, strList } from '../common/clean';
 import { PROMPTS } from './agents.prompts';
 import { mockCriteria, mockFeatures, mockJourneys, mockReport, mockReview, type FeatureIn } from './agents.mock';
+import { cleanCatalog, hex, mockCatalog } from './catalog';
 import { COMPACTION_NOTE, findModules, mapLimit, splitModules, stripAgentBoilerplate } from '../sources/markdown-digest';
 
 /** How much module-summary context the journeys/criteria agents get, and source code per review batch. */
@@ -171,5 +172,47 @@ export class AgentsService {
       recommendation: str(r.recommendation, 600),
       risks: strList(r.risks, 8, 300),
     };
+  }
+
+  /** Step 7 – Negar writes the product catalog (text + picture briefs). */
+  async catalog(b: Body) {
+    const analysis = (b.analysis && typeof b.analysis === 'object' ? b.analysis : {}) as Body;
+    const brand = (b.brand && typeof b.brand === 'object' ? b.brand : {}) as Body;
+    const features = list(b.features, 40).map((f) => ({
+      title: str(f.title, 200),
+      description: str(f.description, 600),
+      priority: str(f.priority, 20),
+      passed: Number(f.passed) || 0,
+      total: Number(f.total) || 0,
+    }));
+    const fallback = mockCatalog({
+      productName: str(brand.name, 80) || str(analysis.productName, 80),
+      summary: str(analysis.summary, 600),
+      color: hex(brand.color),
+      features,
+    });
+    if (this.llm.isDemo) return { demo: true, catalog: fallback };
+    const r = await this.llm.json<Body>(PROMPTS.catalog, {
+      brand: {
+        name: str(brand.name, 80),
+        latinName: str(brand.latinName, 80),
+        website: str(brand.website, 120),
+        color: hex(brand.color),
+        notes: str(brand.notes, 1000),
+      },
+      analysis: { productName: analysis.productName, summary: analysis.summary, modules: analysis.modules },
+      features,
+      journeys: list(b.journeys, 40).map((j) => ({ feature: str(j.feature, 200), title: str(j.title, 200), steps: strList(j.steps, 8, 200) })),
+    });
+    return { catalog: cleanCatalog(r, fallback) };
+  }
+
+  /** Step 7 – one catalog picture (one short request per picture). */
+  async catalogImage(b: Body) {
+    const prompt = str(b.prompt, 1200);
+    if (!prompt) throw new BadRequestException('توضیح تصویر خالی است.');
+    if (this.llm.isDemo) return { demo: true, image: null };
+    const r = await this.llm.image(prompt);
+    return { image: r?.dataUrl ?? null, model: r?.model, unavailable: !r };
   }
 }

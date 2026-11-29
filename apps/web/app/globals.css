@@ -90,3 +90,12 @@ body {
   background-size: 200% 100%;
   animation: shimmer 1.8s linear infinite;
 }
+
+/* Catalog picture spinner (also used inside the scaled preview) */
+@keyframes catalog-spin {
+  to { transform: rotate(360deg); }
+}
+.catalog-spin {
+  display: block;
+  animation: catalog-spin 0.9s linear infinite;
+}

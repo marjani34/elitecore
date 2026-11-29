@@ -17,6 +17,7 @@ export interface StepProps {
   onRun: () => void;
   onApprove: () => void;
   onReopen: () => void;
+  onGoto?: (step: StepKey) => void;
 }
 
 export function StepFrame({

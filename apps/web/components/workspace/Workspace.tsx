@@ -6,6 +6,8 @@ import { ArrowRight, Check, CircleAlert, FlaskConical, LoaderCircle } from "luci
 import { AGENT_BY_KEY, AGENT_BY_STEP, agentStatus } from "@/lib/agents";
 import { api, errorText, type ModuleSummary } from "@/lib/api";
 import { findModules, moduleCode, runParallel } from "@/lib/evidence";
+import { catalogOf } from "@/lib/catalog";
+import { compressImage } from "@/lib/image";
 import {
   activeCriteria,
   addActivity,
@@ -21,6 +23,9 @@ import {
   stepUnlocked,
   hasOutput,
   statusFromVerdict,
+  catalogPrompt,
+  CATALOG_SLOTS,
+  type CatalogSlot,
   type AgentKey,
   type ApprovableStep,
   type Criterion,
@@ -42,10 +47,13 @@ import JourneysStep from "../steps/JourneysStep";
 import CriteriaStep from "../steps/CriteriaStep";
 import ApprovalStep from "../steps/ApprovalStep";
 import ReportStep from "../steps/ReportStep";
+import CatalogStep from "../steps/CatalogStep";
 
 type TaskResult = { apply: (p: Project) => Project; summary: string; demo?: boolean };
 /** Lets a long task report what it is doing (replaces the rotating "working" lines). */
 type Progress = (text: string) => void;
+/** Lets a long task show partial results while it is still working (e.g. catalog pictures one by one). */
+type Patch = (fn: (p: Project) => Project) => void;
 
 /** Large documents: raw markdown above this is not kept after analysis (its compacted modules are). */
 const KEEP_MARKDOWN_CHARS = 60_000;
@@ -59,7 +67,8 @@ const featurePayload = (f: Feature) => ({
 });
 
 /** What each agent does when it runs. Every task gets a snapshot of the project and returns a patch. */
-const TASKS: Record<AgentKey, (p: Project, progress: Progress) => Promise<TaskResult>> = {
+const TASKS: Record<AgentKey, (p: Project, progress: Progress, patch: Patch) => Promise<TaskResult>> = {
+  designer: (p, progress, patch) => designerTask(p, progress, patch),
   scout: async (p, progress) => {
     progress("در حال خواندن منبع و تقسیم آن به بخش‌ها…");
     const prep = await api.prepare({ gitUrl: p.source.gitUrl, markdown: p.source.markdown, markdownName: p.source.markdownName });
@@ -268,6 +277,74 @@ const TASKS: Record<AgentKey, (p: Project, progress: Progress) => Promise<TaskRe
   },
 };
 
+/** Step 7 – Negar: catalog text first (shown at once), then the four pictures one by one. */
+async function designerTask(p: Project, progress: Progress, patch: Patch): Promise<TaskResult> {
+  const current = catalogOf(p);
+  const brand = current.brand;
+  const m = computeMetrics(p);
+  const ids = new Set(confirmedFeatures(p).map((f) => f.id));
+  const titles = new Map(p.features.map((f) => [f.id, f.title]));
+
+  progress("در حال نوشتن متن کاتالوگ…");
+  const r = await api.catalog({
+    analysis: p.analysis,
+    brand: { name: brand.name, latinName: brand.latinName, website: brand.website, color: brand.color, notes: brand.notes },
+    features: m.perFeature.map((row) => ({
+      title: row.feature.title,
+      description: row.feature.description,
+      priority: row.feature.priority,
+      passed: row.passed,
+      total: row.total,
+    })),
+    journeys: p.journeys
+      .filter((j) => j.checked && ids.has(j.featureId))
+      .map((j) => ({ feature: titles.get(j.featureId) ?? "", title: j.title, steps: j.steps })),
+  });
+  const content = r.catalog;
+  patch((x) => {
+    const c = catalogOf(x);
+    return {
+      ...x,
+      catalog: { ...c, brand: { ...c.brand, color: c.brand.color || content.themeColor }, content, images: {}, imageNote: undefined, generatedAt: Date.now() },
+    };
+  });
+
+  if (r.demo) {
+    return { demo: true, summary: "متن کاتالوگ آماده شد (حالت نمایشی، بدون تصویر). برای هر صفحه می‌توانی تصویر خودت را آپلود کنی.", apply: (x) => x };
+  }
+
+  let made = 0;
+  let unavailable = false;
+  progress(`در حال ساخت تصویرها: ۰ از ${fa(CATALOG_SLOTS.length)}`);
+  const results = await runParallel(
+    CATALOG_SLOTS,
+    2,
+    async (slot: CatalogSlot) => {
+      if (unavailable) return false;
+      const img = await api.catalogImage(catalogPrompt(content, slot));
+      if (!img.image) {
+        unavailable = true;
+        return false;
+      }
+      const small = await compressImage(img.image, 1200, 0.76);
+      patch((x) => (x.catalog ? { ...x, catalog: { ...x.catalog, images: { ...x.catalog.images, [slot]: small } } } : x));
+      made++;
+      return true;
+    },
+    (n) => progress(`در حال ساخت تصویرها: ${fa(n)} از ${fa(CATALOG_SLOTS.length)}`),
+  );
+  const failed = results.filter((v) => v === null).length;
+  const note = unavailable
+    ? "کلید فعلی به مدل ساخت تصویر دسترسی ندارد؛ برای هر صفحه می‌توانی تصویر خودت را آپلود کنی."
+    : failed
+      ? `${fa(failed)} تصویر ساخته نشد؛ روی «تصویر جدید» همان صفحه بزن.`
+      : undefined;
+  return {
+    summary: `کاتالوگ چهارصفحه‌ای «${brand.name}» آماده شد${made ? ` با ${fa(made)} تصویر` : ""}. پیش‌نمایش را ببین؛ متن‌ها را می‌توانی ویرایش کنی و PDF بگیری.${note ? ` ${note}` : ""}`,
+    apply: (x) => (x.catalog ? { ...x, catalog: { ...x.catalog, imageNote: note } } : x),
+  };
+}
+
 const APPROVE_TEXT: Record<ApprovableStep, string> = {
   source: "تحلیل محصول را تأیید کردم.",
   features: "ویژگی‌ها را تأیید کردم.",
@@ -332,7 +409,7 @@ export default function Workspace({
         timer.current = null;
         setLiveLine(text);
       };
-      const r = await TASKS[key](snapshot, progress);
+      const r = await TASKS[key](snapshot, progress, (fn) => update(fn));
       update((x) => addActivity({ ...r.apply(x), demo: r.demo ?? x.demo }, key, r.summary, "done"));
     } catch (e) {
       update((x) => addActivity(x, key, `نتوانستم کار را تمام کنم: ${errorText(e)}`, "error"));
@@ -372,8 +449,9 @@ export default function Workspace({
     busy: !!running,
     liveLine,
     onRun: () => void run(agent.key, project),
-    onApprove: () => step !== "report" && approve(step),
-    onReopen: () => step !== "report" && reopen(step),
+    onApprove: () => step !== "report" && step !== "catalog" && approve(step),
+    onReopen: () => step !== "report" && step !== "catalog" && reopen(step),
+    onGoto: setStep,
   };
 
   const doneCount = STEP_ORDER.filter((s) => stepDone(project, s)).length;
@@ -443,8 +521,10 @@ export default function Workspace({
             <CriteriaStep {...props} />
           ) : step === "approval" ? (
             <ApprovalStep {...props} />
-          ) : (
+          ) : step === "report" ? (
             <ReportStep {...props} />
+          ) : (
+            <CatalogStep {...props} />
           )}
         </div>
 

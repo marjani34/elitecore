@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardCheck, Crown, ListChecks, Route, ScanSearch, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BarChart3, ClipboardCheck, Crown, ListChecks, Palette, Route, ScanSearch, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasOutput, stepDone, stepUnlocked, type AgentKey, type Project, type StepKey } from "./data";
 
 export interface Persona {
@@ -145,6 +145,26 @@ export const AGENTS: AgentProfile[] = [
     skills: ["تحلیل آماری", "گزارش‌نویسی", "توصیه تحویل"],
     startLine: "نتایج بررسی رسید؛ گزارش نهایی را آماده می‌کنم.",
     working: ["در حال شمردن نتایج…", "در حال محاسبه درصدها…", "در حال نوشتن جمع‌بندی و توصیه…"],
+  },
+  {
+    key: "designer",
+    step: "catalog",
+    name: "نگار",
+    role: "طراح کاتالوگ محصول",
+    roleEn: "Catalog Designer",
+    color: "#fb923c",
+    from: "#9a3412",
+    to: "#fdba74",
+    icon: Palette,
+    bio: "از ویژگی‌های تأییدشده و سفرهای کاربر، کاتالوگ چهارصفحه‌ای محصول را با متن تبلیغاتی و تصویر برای مشتری می‌سازد.",
+    skills: ["نوشتن متن تبلیغاتی", "طراحی صفحه‌بندی", "ساخت تصویر با هوش مصنوعی"],
+    startLine: "محصول تأیید شد؛ کاتالوگش را برای مشتری طراحی می‌کنم.",
+    working: [
+      "در حال خواندن ویژگی‌های تأییدشده…",
+      "در حال نوشتن متن جلد…",
+      "در حال چیدن صفحه‌های داخلی…",
+      "در حال نوشتن توضیح تصویرها…",
+    ],
   },
 ];
 

@@ -33,6 +33,11 @@ The agents work with any OpenAI-compatible API: set `AI_API_KEY`, `AI_BASE_URL` 
 Without a key the agents run in **demo mode**: Kaveh still reads the real GitHub repo,
 and the other agents produce template output, so the whole flow can be tried.
 
+Step 7 (Negar, the catalog designer) writes a 4-page A4 product catalog and makes one picture per page with
+the OpenAI image API (`AI_IMAGE_MODEL`, default `gpt-image-1-mini`, falling back to `dall-e-3`).
+If the provider has no image API, the pages get a colour illustration and you can upload your own pictures.
+"Download PDF" opens `/projects/<id>/catalog?print=1`, which prints the pages at exact A4 size.
+
 ## API
 
 All routes except `/api/health` and `/api/auth/login` need `Authorization: Bearer <token>`.
@@ -47,6 +52,8 @@ All routes except `/api/health` and `/api/auth/login` need `Authorization: Beare
 | POST | `/api/agents/criteria` | Sara |
 | POST | `/api/agents/review` | Behrad |
 | POST | `/api/agents/report` | Mahsa |
+| POST | `/api/agents/catalog` | Negar (catalog text) |
+| POST | `/api/agents/catalog-image` | Negar (one picture) |
 
 ## Database (Supabase Postgres)
 

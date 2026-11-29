@@ -38,4 +38,16 @@ export class AgentsController {
   report(@Body() body: Body) {
     return this.agents.report(body ?? {});
   }
+
+  @Post('catalog')
+  @HttpCode(200)
+  catalog(@Body() body: Body) {
+    return this.agents.catalog(body ?? {});
+  }
+
+  @Post('catalog-image')
+  @HttpCode(200)
+  catalogImage(@Body() body: Body) {
+    return this.agents.catalogImage(body ?? {});
+  }
 }

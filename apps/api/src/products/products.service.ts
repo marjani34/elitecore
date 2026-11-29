@@ -20,10 +20,10 @@ function checkId(id: string) {
 export class ProductsService {
   constructor(private readonly db: DbService) {}
 
-  /** Newest first. The large source-code context is left out of the list. */
+  /** Newest first. Large parts (source context and modules, catalog pictures) are left out of the list. */
   async list() {
     const rows = await this.db.query<Row>(
-      `select id, data #- '{source,context}' as data, updated_at from products order by updated_at desc limit 200`,
+      `select id, data #- '{source,context}' #- '{source,modules}' #- '{catalog,images}' #- '{catalog,brand,logo}' #- '{catalog,brand,companyLogo}' as data, updated_at from products order by updated_at desc limit 200`,
     );
     return rows.map((r) => ({ ...r.data, id: r.id, updatedAt: r.updated_at }));
   }

@@ -142,6 +142,52 @@ export class LlmService {
     }
   }
 
+  /** Image model: AI_IMAGE_MODEL (default gpt-image-1-mini; falls back to dall-e-3 when the account can't use it). */
+  private get imageModels(): string[] {
+    const first = this.first('AI_IMAGE_MODEL') ?? 'gpt-image-1-mini';
+    return [...new Set([first, 'dall-e-3'])];
+  }
+
+  /**
+   * Generates one landscape picture and returns it as a data URL (JPEG for gpt-image models, PNG for dall-e-3).
+   * Returns null when no image model is usable with this key, so the caller can fall back to an illustration.
+   */
+  async image(prompt: string): Promise<{ dataUrl: string; model: string } | null> {
+    for (const model of this.imageModels) {
+      const gpt = model.startsWith('gpt-image');
+      const body = gpt
+        ? { model, prompt, n: 1, size: '1536x1024', quality: this.first('AI_IMAGE_QUALITY') ?? 'medium', output_format: 'jpeg', output_compression: 80 }
+        : { model, prompt, n: 1, size: '1024x1024', response_format: 'b64_json' };
+      let res: Response;
+      try {
+        res = await fetch(`${this.baseUrl}/images/generations`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(170_000),
+        });
+      } catch (err) {
+        const reason = netReason(err);
+        this.logger.error(`Image request (${model}) failed: ${reason}`);
+        throw new BadGatewayException(`ساخت تصویر انجام نشد: ${reason}`);
+      }
+      if (res.ok) {
+        const data = (await res.json()) as { data?: { b64_json?: string }[] };
+        const b64 = data.data?.[0]?.b64_json;
+        if (!b64) throw new BadGatewayException('سرویس تصویر پاسخ خالی داد.');
+        return { dataUrl: `data:image/${gpt ? 'jpeg' : 'png'};base64,${b64}`, model };
+      }
+      const text = await res.text();
+      this.logger.warn(`Image model ${model} → ${res.status}: ${text.slice(0, 300)}`);
+      // Out of credit / bad key: no point trying another model.
+      if (res.status === 401 || res.status === 429 || res.status === 402) return this.fail(res.status, text);
+      // Model not available to this account (needs verification, unknown model, gateway without images): try the next.
+      if ([400, 403, 404, 405, 422].includes(res.status) && !/content_policy|safety/i.test(text)) continue;
+      return this.fail(res.status, text);
+    }
+    return null;
+  }
+
   /** Connectivity check for /api/health: can this server reach the AI provider at all? (no key, no cost) */
   async ping(): Promise<{ host: string; reachable: boolean; status?: number; ms: number; error?: string }> {
     const host = new URL(this.baseUrl).host;

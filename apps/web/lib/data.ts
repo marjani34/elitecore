@@ -1,8 +1,8 @@
 /* ---------- Core types ---------- */
 
-export type StepKey = "source" | "features" | "journeys" | "criteria" | "approval" | "report";
-export type ApprovableStep = Exclude<StepKey, "report">;
-export type AgentKey = "scout" | "feature" | "journey" | "criteria" | "qa" | "reporter";
+export type StepKey = "source" | "features" | "journeys" | "criteria" | "approval" | "report" | "catalog";
+export type ApprovableStep = Exclude<StepKey, "report" | "catalog">;
+export type AgentKey = "scout" | "feature" | "journey" | "criteria" | "qa" | "reporter" | "designer";
 export type Priority = "required" | "optional";
 export type Origin = "ai" | "admin";
 export type AcStatus = "pending" | "passed" | "failed" | "skipped";
@@ -68,6 +68,69 @@ export interface Report {
   generatedAt: number;
 }
 
+/* ---------- Catalog (step 7) ---------- */
+
+export type CatalogIcon =
+  | "chat" | "book" | "check" | "chart" | "users" | "home" | "school" | "wallet" | "shield" | "sparkles"
+  | "bell" | "calendar" | "search" | "phone" | "settings" | "heart" | "target" | "layers" | "clipboard" | "trending";
+
+export interface CatalogCard {
+  icon: CatalogIcon;
+  title: string;
+  text: string;
+}
+
+export interface CatalogPage {
+  label: string;
+  headline: string;
+  intro: string;
+  highlight: { title: string; text: string } | null;
+  steps: string[] | null;
+  cards: CatalogCard[];
+  /** Picture brief (English) for the image model. */
+  image: string;
+}
+
+export interface CatalogContent {
+  themeColor: string;
+  cover: { eyebrow: string; headline: string; intro: string; cards: CatalogCard[]; image: string };
+  pages: CatalogPage[];
+  closing: { label: string; headline: string; intro: string; cards: CatalogCard[]; cta: { title: string }; image: string };
+}
+
+export type CatalogSlot = "cover" | "page1" | "page2" | "closing";
+export const CATALOG_SLOTS: CatalogSlot[] = ["cover", "page1", "page2", "closing"];
+
+export interface Brand {
+  /** Product name as printed on the cover (Persian). */
+  name: string;
+  /** Latin name for the top bar, e.g. CHEESTEE. */
+  latinName: string;
+  /** Product website (also the QR code). */
+  website: string;
+  color: string;
+  logo?: string;
+  companyName: string;
+  companyWebsite: string;
+  companyPhone: string;
+  companyAddress: string;
+  companyLogo?: string;
+  notes: string;
+}
+
+export interface Catalog {
+  brand: Brand;
+  content?: CatalogContent;
+  /** Pictures as compressed data URLs. */
+  images: Partial<Record<CatalogSlot, string>>;
+  imageNote?: string;
+  generatedAt?: number;
+}
+
+export function catalogPrompt(c: CatalogContent, slot: CatalogSlot): string {
+  return slot === "cover" ? c.cover.image : slot === "closing" ? c.closing.image : c.pages[slot === "page1" ? 0 : 1]?.image ?? "";
+}
+
 export interface Activity {
   id: string;
   actor: AgentKey | "admin";
@@ -110,6 +173,7 @@ export interface Project {
   criteria: Criterion[];
   approved: Record<ApprovableStep, boolean>;
   report?: Report;
+  catalog?: Catalog;
   activity: Activity[];
   demo?: boolean;
 }
@@ -141,6 +205,7 @@ export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "criteria", title: "معیارهای پذیرش", short: "تعریف معیارهای پذیرش هر ویژگی" },
   { key: "approval", title: "تأیید معیارها", short: "بررسی و تأیید یک‌به‌یک معیارهای پذیرش" },
   { key: "report", title: "گزارش نهایی", short: "گزارش کامل آمادگی محصول برای تحویل" },
+  { key: "catalog", title: "کاتالوگ محصول", short: "ساخت کاتالوگ چهارصفحه‌ای محصول برای مشتری؛ پیش‌نمایش و دانلود PDF" },
 ];
 export const STEP_ORDER = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_ORDER.indexOf(k);
@@ -169,7 +234,7 @@ export function activeCriteria(p: Project) {
 }
 
 export function stepDone(p: Project, k: StepKey): boolean {
-  return k === "report" ? !!p.report : p.approved[k];
+  return k === "report" ? !!p.report : k === "catalog" ? !!p.catalog?.content : p.approved[k];
 }
 
 export function stepUnlocked(p: Project, k: StepKey): boolean {
@@ -190,11 +255,13 @@ export function hasOutput(p: Project, k: StepKey): boolean {
       return activeCriteria(p).some((c) => !!c.aiVerdict || c.status !== "pending");
     case "report":
       return !!p.report;
+    case "catalog":
+      return !!p.catalog?.content;
   }
 }
 
 export function currentStep(p: Project): StepKey {
-  return STEP_ORDER.find((s) => !stepDone(p, s)) ?? "report";
+  return STEP_ORDER.find((s) => !stepDone(p, s)) ?? "catalog";
 }
 
 /** Re-open a step for editing: it and every later step lose their approval. */

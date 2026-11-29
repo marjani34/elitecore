@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CircleCheck, CircleX, Printer, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CircleCheck, CircleX, Printer, RefreshCw } from "lucide-react";
 import { AGENTS, AGENT_BY_STEP } from "@/lib/agents";
 import { fa, pct } from "@/lib/data";
 import { computeMetrics, type Tally } from "@/lib/metrics";
@@ -8,7 +8,7 @@ import AgentAvatar from "../agents/AgentAvatar";
 import { btn, PriorityChip, Ring } from "../ui";
 import { AgentInvite, AgentWorking, StepFrame, type StepProps } from "./StepFrame";
 
-export default function ReportStep({ project, status, running, busy, liveLine, onRun }: StepProps) {
+export default function ReportStep({ project, status, running, busy, liveLine, onRun, onGoto }: StepProps) {
   const agent = AGENT_BY_STEP.report;
   const m = computeMetrics(project);
   const report = project.report;
@@ -37,6 +37,7 @@ export default function ReportStep({ project, status, running, busy, liveLine, o
     criteria: `${fa(project.criteria.filter((c) => c.origin === "ai").length)} معیار پذیرش نوشت`,
     qa: `${fa(project.criteria.filter((c) => c.aiVerdict).length)} معیار را بازبینی کرد`,
     reporter: "این گزارش را نوشت",
+    designer: "",
   };
 
   return (
@@ -162,11 +163,28 @@ export default function ReportStep({ project, status, running, busy, liveLine, o
         </table>
       </div>
 
+      {/* Next: the catalog */}
+      {onGoto && (
+        <button
+          onClick={() => onGoto("catalog")}
+          className="mt-5 flex w-full items-center gap-4 rounded-2xl border border-orange-400/25 bg-gradient-to-l from-orange-500/[0.12] to-transparent p-5 text-right transition hover:border-orange-400/50"
+        >
+          <AgentAvatar persona={AGENT_BY_STEP.catalog} size={48} status={project.catalog?.content ? "done" : "ready"} />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-white">مرحله بعد: کاتالوگ محصول</p>
+            <p className="mt-1 text-sm text-slate-400">
+              {AGENT_BY_STEP.catalog.name} از ویژگی‌های تأییدشده یک کاتالوگ چهارصفحه‌ای برای مشتری می‌سازد؛ پیش‌نمایش و دانلود PDF.
+            </p>
+          </div>
+          <ArrowLeft className="size-5 shrink-0 text-orange-300" />
+        </button>
+      )}
+
       {/* Team credits */}
       <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
         <p className="font-bold text-white">تیمی که این گزارش را ساخت</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {AGENTS.map((a) => (
+          {AGENTS.filter((a) => a.key !== "designer").map((a) => (
             <div key={a.key} className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-3">
               <AgentAvatar persona={a} size={40} status="done" />
               <div className="min-w-0">

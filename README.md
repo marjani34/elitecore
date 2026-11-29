@@ -1,4 +1,4 @@
-# الیت (Elite)
+# Elite Core
 
 A team of six AI agents that helps the admin check an almost-finished product before it is delivered to the client.
 

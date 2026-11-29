@@ -11,11 +11,11 @@ import AgentAvatar from "./agents/AgentAvatar";
 export function Logo() {
   return (
     <Link href="/projects" className="flex items-center gap-3">
-      <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-lg font-black text-white shadow-lg shadow-violet-500/30">
-        ا
+      <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-base font-black text-white shadow-lg shadow-violet-500/30" dir="ltr">
+        EC
       </span>
       <span>
-        <span className="block text-lg font-extrabold leading-tight text-white">الیت</span>
+        <span dir="ltr" className="block text-right text-lg font-extrabold leading-tight text-white">Elite Core</span>
         <span className="block text-[11px] text-slate-400">تیم هوشمند تحویل محصول</span>
       </span>
     </Link>

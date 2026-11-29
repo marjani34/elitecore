@@ -40,10 +40,10 @@ export default function LoginPage() {
       <div className="relative flex items-center justify-center p-6 sm:p-12">
         <form onSubmit={submit} className="w-full max-w-md">
           <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-xl font-black text-white shadow-lg shadow-violet-500/30">
-              ا
+            <span className="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-lg font-black text-white shadow-lg shadow-violet-500/30" dir="ltr">
+              EC
             </span>
-            <span className="text-2xl font-black text-white">الیت</span>
+            <span dir="ltr" className="text-2xl font-black text-white">Elite Core</span>
           </div>
 
           <h1 className="mt-10 text-3xl font-black text-white">ورود ادمین</h1>

@@ -1,6 +1,6 @@
 "use client";
 
-import type { AiVerdict, Analysis, CatalogContent, DocModule, Priority, Project, RepoInfo, Session } from "./data";
+import type { AiVerdict, Analysis, CatalogContent, ManualChapter, ManualOverview, DocModule, Priority, Project, RepoInfo, Session } from "./data";
 
 // In production the API is served from the same domain under /api (see vercel.json services).
 export const API_URL = (
@@ -150,4 +150,23 @@ export const api = {
   }) => request<{ catalog: CatalogContent } & Demo>("/agents/catalog", b),
   catalogImage: (prompt: string) =>
     request<{ image: string | null; model?: string; unavailable?: boolean } & Demo>("/agents/catalog-image", { prompt }),
+
+  /* Step 8: support manual — general chapters, then one request per feature */
+  manualOverview: (b: {
+    productName: string;
+    analysis?: Analysis;
+    context: string;
+    features: { title: string; description: string; priority: Priority; passed: number; failed: number; total: number }[];
+    journeys: { feature: string; title: string }[];
+    report?: { summary: string; risks: string[] };
+  }) => request<{ overview: ManualOverview } & Demo>("/agents/manual-overview", b),
+  manualFeature: (b: {
+    productName: string;
+    analysis?: Analysis;
+    feature: { title: string; description: string; priority: Priority };
+    journeys: { title: string; steps: string[] }[];
+    criteria: { text: string; status: string; note: string }[];
+    sourceCode?: string;
+    context?: string;
+  }) => request<{ chapter: ManualChapter } & Demo>("/agents/manual-feature", b),
 };

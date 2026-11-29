@@ -38,6 +38,7 @@ export default function ReportStep({ project, status, running, busy, liveLine, o
     qa: `${fa(project.criteria.filter((c) => c.aiVerdict).length)} معیار را بازبینی کرد`,
     reporter: "این گزارش را نوشت",
     designer: "",
+    trainer: "",
   };
 
   return (
@@ -171,7 +172,7 @@ export default function ReportStep({ project, status, running, busy, liveLine, o
         >
           <AgentAvatar persona={AGENT_BY_STEP.catalog} size={48} status={project.catalog?.content ? "done" : "ready"} />
           <div className="min-w-0 flex-1">
-            <p className="font-bold text-white">مرحله بعد: کاتالوگ محصول</p>
+            <p className="font-bold text-white">مرحله بعد (اختیاری): کاتالوگ محصول</p>
             <p className="mt-1 text-sm text-slate-400">
               {AGENT_BY_STEP.catalog.name} از ویژگی‌های تأییدشده یک کاتالوگ چهارصفحه‌ای برای مشتری می‌سازد؛ پیش‌نمایش و دانلود PDF.
             </p>
@@ -184,7 +185,7 @@ export default function ReportStep({ project, status, running, busy, liveLine, o
       <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
         <p className="font-bold text-white">تیمی که این گزارش را ساخت</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {AGENTS.filter((a) => a.key !== "designer").map((a) => (
+          {AGENTS.filter((a) => a.key !== "designer" && a.key !== "trainer").map((a) => (
             <div key={a.key} className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-3">
               <AgentAvatar persona={a} size={40} status="done" />
               <div className="min-w-0">

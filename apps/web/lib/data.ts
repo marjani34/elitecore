@@ -1,8 +1,8 @@
 /* ---------- Core types ---------- */
 
-export type StepKey = "source" | "features" | "journeys" | "criteria" | "approval" | "report" | "catalog";
-export type ApprovableStep = Exclude<StepKey, "report" | "catalog">;
-export type AgentKey = "scout" | "feature" | "journey" | "criteria" | "qa" | "reporter" | "designer";
+export type StepKey = "source" | "features" | "journeys" | "criteria" | "approval" | "report" | "catalog" | "manual";
+export type ApprovableStep = Exclude<StepKey, "report" | "catalog" | "manual">;
+export type AgentKey = "scout" | "feature" | "journey" | "criteria" | "qa" | "reporter" | "designer" | "trainer";
 export type Priority = "required" | "optional";
 export type Origin = "ai" | "admin";
 export type AcStatus = "pending" | "passed" | "failed" | "skipped";
@@ -131,6 +131,56 @@ export function catalogPrompt(c: CatalogContent, slot: CatalogSlot): string {
   return slot === "cover" ? c.cover.image : slot === "closing" ? c.closing.image : c.pages[slot === "page1" ? 0 : 1]?.image ?? "";
 }
 
+/* ---------- Support manual (step 8) ---------- */
+
+export interface QA {
+  q: string;
+  a: string;
+}
+export interface HowTo {
+  title: string;
+  steps: string[];
+}
+
+export interface ManualOverview {
+  summary: string;
+  problem: string;
+  goals: string[];
+  audiences: { name: string; needs: string }[];
+  roles: { role: string; can: string }[];
+  platforms: string[];
+  inScope: string[];
+  outOfScope: string[];
+  gettingStarted: HowTo[];
+  faq: QA[];
+  escalation: { when: string; to: string; collect: string }[];
+  tone: string[];
+  templates: { title: string; text: string }[];
+  glossary: { term: string; meaning: string }[];
+}
+
+export interface ManualChapter {
+  summary: string;
+  whoUses: string;
+  whereToFind: string;
+  prerequisites: string[];
+  howTo: HowTo[];
+  rules: string[];
+  knownIssues: string[];
+  faq: QA[];
+  troubleshooting: { problem: string; cause: string; solution: string }[];
+  escalateWhen: string[];
+}
+
+export interface Manual {
+  overview: ManualOverview;
+  /** One chapter per confirmed feature, keyed by feature id. */
+  chapters: Record<string, ManualChapter>;
+  /** Features whose chapter could not be written (can be retried). */
+  missing: string[];
+  generatedAt: number;
+}
+
 export interface Activity {
   id: string;
   actor: AgentKey | "admin";
@@ -174,6 +224,7 @@ export interface Project {
   approved: Record<ApprovableStep, boolean>;
   report?: Report;
   catalog?: Catalog;
+  manual?: Manual;
   activity: Activity[];
   demo?: boolean;
 }
@@ -206,6 +257,7 @@ export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "approval", title: "تأیید معیارها", short: "بررسی و تأیید یک‌به‌یک معیارهای پذیرش" },
   { key: "report", title: "گزارش نهایی", short: "گزارش کامل آمادگی محصول برای تحویل" },
   { key: "catalog", title: "کاتالوگ محصول", short: "ساخت کاتالوگ چهارصفحه‌ای محصول برای مشتری؛ پیش‌نمایش و دانلود PDF" },
+  { key: "manual", title: "راهنمای پشتیبانی", short: "سند جامع آموزش تیم پشتیبانی: معرفی محصول، ویژگی‌ها، سفرها، پرسش‌های متداول و عیب‌یابی" },
 ];
 export const STEP_ORDER = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_ORDER.indexOf(k);
@@ -234,10 +286,16 @@ export function activeCriteria(p: Project) {
 }
 
 export function stepDone(p: Project, k: StepKey): boolean {
-  return k === "report" ? !!p.report : k === "catalog" ? !!p.catalog?.content : p.approved[k];
+  return k === "report" ? !!p.report : k === "catalog" ? !!p.catalog?.content : k === "manual" ? !!p.manual : p.approved[k];
 }
 
+/** Steps after the final report are optional: each opens once the report exists, and either can be skipped. */
+export const OPTIONAL_STEPS: StepKey[] = ["catalog", "manual"];
+export const isOptionalStep = (k: StepKey) => OPTIONAL_STEPS.includes(k);
+export const CORE_STEPS: StepKey[] = STEP_ORDER.filter((s) => !isOptionalStep(s));
+
 export function stepUnlocked(p: Project, k: StepKey): boolean {
+  if (isOptionalStep(k)) return stepDone(p, "report");
   return STEP_ORDER.slice(0, stepIndex(k)).every((s) => stepDone(p, s));
 }
 
@@ -257,11 +315,13 @@ export function hasOutput(p: Project, k: StepKey): boolean {
       return !!p.report;
     case "catalog":
       return !!p.catalog?.content;
+    case "manual":
+      return !!p.manual;
   }
 }
 
 export function currentStep(p: Project): StepKey {
-  return STEP_ORDER.find((s) => !stepDone(p, s)) ?? "catalog";
+  return CORE_STEPS.find((s) => !stepDone(p, s)) ?? "report";
 }
 
 /** Re-open a step for editing: it and every later step lose their approval. */

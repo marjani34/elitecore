@@ -50,4 +50,16 @@ export class AgentsController {
   catalogImage(@Body() body: Body) {
     return this.agents.catalogImage(body ?? {});
   }
+
+  @Post('manual-overview')
+  @HttpCode(200)
+  manualOverview(@Body() body: Body) {
+    return this.agents.manualOverview(body ?? {});
+  }
+
+  @Post('manual-feature')
+  @HttpCode(200)
+  manualFeature(@Body() body: Body) {
+    return this.agents.manualFeature(body ?? {});
+  }
 }

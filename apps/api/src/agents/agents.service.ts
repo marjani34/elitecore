@@ -4,6 +4,7 @@ import { clip, list, priority, str, strList } from '../common/clean';
 import { PROMPTS } from './agents.prompts';
 import { mockCriteria, mockFeatures, mockJourneys, mockReport, mockReview, type FeatureIn } from './agents.mock';
 import { cleanCatalog, hex, mockCatalog } from './catalog';
+import { cleanFeature, cleanOverview, mockFeature, mockOverview } from './manual';
 import { COMPACTION_NOTE, findModules, mapLimit, splitModules, stripAgentBoilerplate } from '../sources/markdown-digest';
 
 /** How much module-summary context the journeys/criteria agents get, and source code per review batch. */
@@ -214,5 +215,54 @@ export class AgentsService {
     if (this.llm.isDemo) return { demo: true, image: null };
     const r = await this.llm.image(prompt);
     return { image: r?.dataUrl ?? null, model: r?.model, unavailable: !r };
+  }
+
+  /** Step 8 – Shida: general chapters of the support manual (product overview, onboarding, FAQ, escalation…). */
+  async manualOverview(b: Body) {
+    const analysis = (b.analysis && typeof b.analysis === 'object' ? b.analysis : {}) as Body;
+    const report = (b.report && typeof b.report === 'object' ? b.report : {}) as Body;
+    const features = list(b.features, 60).map((f) => ({
+      title: str(f.title, 200),
+      description: str(f.description, 600),
+      priority: str(f.priority, 20),
+      passed: Number(f.passed) || 0,
+      failed: Number(f.failed) || 0,
+      total: Number(f.total) || 0,
+    }));
+    const fallback = mockOverview({ productName: str(b.productName, 120) || str(analysis.productName, 120), summary: str(analysis.summary, 1500), features });
+    if (this.llm.isDemo) return { demo: true, overview: fallback };
+    const r = await this.llm.json<Body>(PROMPTS.manualOverview, {
+      productName: str(b.productName, 120),
+      analysis,
+      features,
+      journeys: list(b.journeys, 80).map((j) => ({ feature: str(j.feature, 200), title: str(j.title, 200) })),
+      report: { summary: str(report.summary, 2000), risks: strList(report.risks, 10, 400) },
+      sourceContext: clip(b.context, STEP_CONTEXT),
+    });
+    return { overview: cleanOverview(r, fallback) };
+  }
+
+  /** Step 8 – Shida: one feature chapter (one short request per feature, with that feature's code). */
+  async manualFeature(b: Body) {
+    const feature = (b.feature && typeof b.feature === 'object' ? b.feature : {}) as Body;
+    const title = str(feature.title, 200);
+    if (!title) throw new BadRequestException('ویژگی مشخص نشده است.');
+    const journeys = list(b.journeys, 20).map((j) => ({ title: str(j.title, 200), steps: strList(j.steps, 15, 300) }));
+    const criteria = list(b.criteria, 60).map((c) => ({
+      text: str(c.text, 600),
+      status: str(c.status, 20),
+      note: str(c.note, 600),
+    }));
+    const fallback = mockFeature({ title, description: str(feature.description, 1500), journeys, criteria });
+    if (this.llm.isDemo) return { demo: true, chapter: fallback };
+    const sourceCode = clip(b.sourceCode, REVIEW_CODE + 5_000);
+    const r = await this.llm.json<Body>(PROMPTS.manualFeature, {
+      product: { name: str(b.productName, 120), summary: str((b.analysis as Body | undefined)?.summary, 1500) },
+      feature: { title, description: str(feature.description, 1500), priority: str(feature.priority, 20) },
+      journeys,
+      criteria,
+      ...(sourceCode ? { note: COMPACTION_NOTE, sourceCode } : { sourceContext: clip(b.context, STEP_CONTEXT) }),
+    });
+    return { chapter: cleanFeature(r, fallback) };
   }
 }

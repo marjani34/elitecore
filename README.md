@@ -38,6 +38,11 @@ the OpenAI image API (`AI_IMAGE_MODEL`, default `gpt-image-1-mini`, falling back
 If the provider has no image API, the pages get a colour illustration and you can upload your own pictures.
 "Download PDF" opens `/projects/<id>/catalog?print=1`, which prints the pages at exact A4 size.
 
+Step 8 (Shida, the support trainer) writes a training manual for the customer support team: product overview (PRD),
+getting started, one chapter per feature (how-to, rules, known issues, FAQ, troubleshooting, journeys, criteria status),
+general FAQ, escalation, reply templates and a glossary. It downloads as Word (.docx, built in the browser), PDF
+(`/projects/<id>/manual?print=1`) or Markdown.
+
 ## API
 
 All routes except `/api/health` and `/api/auth/login` need `Authorization: Bearer <token>`.
@@ -54,6 +59,8 @@ All routes except `/api/health` and `/api/auth/login` need `Authorization: Beare
 | POST | `/api/agents/report` | Mahsa |
 | POST | `/api/agents/catalog` | Negar (catalog text) |
 | POST | `/api/agents/catalog-image` | Negar (one picture) |
+| POST | `/api/agents/manual-overview` | Shida (support manual: general chapters) |
+| POST | `/api/agents/manual-feature` | Shida (support manual: one feature chapter) |
 
 ## Database (Supabase Postgres)
 

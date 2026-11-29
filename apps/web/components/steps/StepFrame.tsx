@@ -2,7 +2,7 @@
 
 import { CircleCheck, Lock, Pencil, Play } from "lucide-react";
 import { AGENT_BY_STEP, STATUS_LABEL, type AgentStatus } from "@/lib/agents";
-import { fa, stepIndex, stepMeta, type Project, type StepKey } from "@/lib/data";
+import { fa, isOptionalStep, stepIndex, stepMeta, type Project, type StepKey } from "@/lib/data";
 import type { ProjectUpdater } from "@/lib/store";
 import AgentAvatar from "../agents/AgentAvatar";
 import { btn } from "../ui";
@@ -44,6 +44,7 @@ export function StepFrame({
           <p className="text-xs font-semibold" style={{ color: agent.color }}>
             مرحله {fa(stepIndex(step) + 1)} · {agent.name}، {agent.role}
             <span className="mr-2 text-slate-500">({STATUS_LABEL[status]})</span>
+            {isOptionalStep(step) && <span className="mr-2 rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-slate-300">اختیاری</span>}
           </p>
           <h2 className="mt-1 text-xl font-black text-white sm:text-2xl">{meta.title}</h2>
           <p className="mt-1 text-sm text-slate-400">{meta.short}</p>
@@ -94,9 +95,13 @@ export function LockedStep({ step }: { step: StepKey }) {
       <AgentAvatar persona={agent} size={84} status="locked" />
       <p className="mt-6 flex items-center gap-2 font-bold text-slate-300">
         <Lock className="size-4" />
-        {agent.name} منتظر تأیید مرحله قبل است
+        {isOptionalStep(step) ? `${agent.name} بعد از گزارش نهایی شروع می‌کند` : `${agent.name} منتظر تأیید مرحله قبل است`}
       </p>
-      <p className="mt-2 text-sm text-slate-500">مرحله‌های قبلی را تأیید کن تا کار به {agent.name} برسد.</p>
+      <p className="mt-2 text-sm text-slate-500">
+        {isOptionalStep(step)
+          ? "این مرحله اختیاری است و بعد از آماده شدن گزارش نهایی باز می‌شود."
+          : `مرحله‌های قبلی را تأیید کن تا کار به ${agent.name} برسد.`}
+      </p>
     </div>
   );
 }

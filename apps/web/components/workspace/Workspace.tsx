@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, CircleAlert, FlaskConical, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleAlert, FlaskConical, LoaderCircle } from "lucide-react";
 import { AGENT_BY_KEY, AGENT_BY_STEP, agentStatus } from "@/lib/agents";
 import { api, errorText, type ModuleSummary } from "@/lib/api";
 import { findModules, moduleCode, runParallel } from "@/lib/evidence";
 import { catalogOf } from "@/lib/catalog";
+import { overviewRequest, writeChapter } from "@/lib/manual-run";
 import { compressImage } from "@/lib/image";
 import {
   activeCriteria,
@@ -17,6 +18,8 @@ import {
   newId,
   reopenFrom,
   STEP_ORDER,
+  CORE_STEPS,
+  isOptionalStep,
   stepDone,
   stepIndex,
   stepMeta,
@@ -26,6 +29,7 @@ import {
   catalogPrompt,
   CATALOG_SLOTS,
   type CatalogSlot,
+  type ManualChapter,
   type AgentKey,
   type ApprovableStep,
   type Criterion,
@@ -48,6 +52,7 @@ import CriteriaStep from "../steps/CriteriaStep";
 import ApprovalStep from "../steps/ApprovalStep";
 import ReportStep from "../steps/ReportStep";
 import CatalogStep from "../steps/CatalogStep";
+import ManualStep from "../steps/ManualStep";
 
 type TaskResult = { apply: (p: Project) => Project; summary: string; demo?: boolean };
 /** Lets a long task report what it is doing (replaces the rotating "working" lines). */
@@ -69,6 +74,7 @@ const featurePayload = (f: Feature) => ({
 /** What each agent does when it runs. Every task gets a snapshot of the project and returns a patch. */
 const TASKS: Record<AgentKey, (p: Project, progress: Progress, patch: Patch) => Promise<TaskResult>> = {
   designer: (p, progress, patch) => designerTask(p, progress, patch),
+  trainer: (p, progress) => trainerTask(p, progress),
   scout: async (p, progress) => {
     progress("در حال خواندن منبع و تقسیم آن به بخش‌ها…");
     const prep = await api.prepare({ gitUrl: p.source.gitUrl, markdown: p.source.markdown, markdownName: p.source.markdownName });
@@ -345,6 +351,31 @@ async function designerTask(p: Project, progress: Progress, patch: Patch): Promi
   };
 }
 
+/** Step 8 – Shida: general chapters, then one chapter per confirmed feature. */
+async function trainerTask(p: Project, progress: Progress): Promise<TaskResult> {
+  const features = confirmedFeatures(p);
+  progress("در حال نوشتن معرفی محصول و پرسش‌های عمومی…");
+  const ov = await overviewRequest(p);
+
+  progress(`در حال نوشتن فصل ویژگی‌ها: ۰ از ${fa(features.length)}`);
+  const results = await runParallel(features, 3, (f) => writeChapter(p, f), (n) =>
+    progress(`در حال نوشتن فصل ویژگی‌ها: ${fa(n)} از ${fa(features.length)}`),
+  );
+  const chapters: Record<string, ManualChapter> = {};
+  const missing: string[] = [];
+  results.forEach((r, i) => (r ? (chapters[features[i].id] = r.chapter) : missing.push(features[i].id)));
+  if (features.length && !Object.keys(chapters).length) throw new Error("هیچ فصلی نوشته نشد. دوباره تلاش کن.");
+
+  const faqCount = ov.overview.faq.length + Object.values(chapters).reduce((s, c) => s + c.faq.length, 0);
+  return {
+    demo: ov.demo || results.some((r) => r?.demo),
+    summary:
+      `راهنمای پشتیبانی آماده شد: معرفی محصول، ${fa(Object.keys(chapters).length)} فصل ویژگی، ${fa(faqCount)} پرسش و پاسخ، عیب‌یابی و پاسخ‌های آماده.` +
+      (missing.length ? ` فصل ${fa(missing.length)} ویژگی نوشته نشد؛ «تکمیل فصل‌های ناقص» را بزن.` : ""),
+    apply: (x) => ({ ...x, manual: { overview: ov.overview, chapters, missing, generatedAt: Date.now() } }),
+  };
+}
+
 const APPROVE_TEXT: Record<ApprovableStep, string> = {
   source: "تحلیل محصول را تأیید کردم.",
   features: "ویژگی‌ها را تأیید کردم.",
@@ -449,12 +480,12 @@ export default function Workspace({
     busy: !!running,
     liveLine,
     onRun: () => void run(agent.key, project),
-    onApprove: () => step !== "report" && step !== "catalog" && approve(step),
-    onReopen: () => step !== "report" && step !== "catalog" && reopen(step),
-    onGoto: setStep,
+    onApprove: () => step !== "report" && step !== "catalog" && step !== "manual" && approve(step),
+    onReopen: () => step !== "report" && step !== "catalog" && step !== "manual" && reopen(step),
+    onGoto: (s: StepKey) => selectFromBar(s),
   };
 
-  const doneCount = STEP_ORDER.filter((s) => stepDone(project, s)).length;
+  const doneCount = CORE_STEPS.filter((s) => stepDone(project, s)).length;
 
   return (
     <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-8">
@@ -480,13 +511,13 @@ export default function Workspace({
           )}
           <div className="w-44">
             <div className="flex justify-between text-xs">
-              <span className="text-slate-400">مراحل انجام‌شده</span>
+              <span className="text-slate-400">مراحل اصلی</span>
               <span className="font-bold text-white">
-                {fa(doneCount)}/{fa(STEP_ORDER.length)}
+                {fa(doneCount)}/{fa(CORE_STEPS.length)}
               </span>
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-l from-violet-400 to-emerald-400 transition-all" style={{ width: `${(doneCount / STEP_ORDER.length) * 100}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-l from-violet-400 to-emerald-400 transition-all" style={{ width: `${(doneCount / CORE_STEPS.length) * 100}%` }} />
             </div>
           </div>
         </div>
@@ -523,9 +554,12 @@ export default function Workspace({
             <ApprovalStep {...props} />
           ) : step === "report" ? (
             <ReportStep {...props} />
-          ) : (
+          ) : step === "catalog" ? (
             <CatalogStep {...props} />
+          ) : (
+            <ManualStep {...props} />
           )}
+          <StepNav project={project} step={step} onGo={selectFromBar} />
         </div>
 
         <div className="xl:sticky xl:top-20 xl:h-[calc(100vh-6rem)]">
@@ -534,6 +568,46 @@ export default function Workspace({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Back / next under every step. Optional steps (catalog, manual) can be skipped. */
+function StepNav({ project, step, onGo }: { project: Project; step: StepKey; onGo: (s: StepKey) => void }) {
+  const i = STEP_ORDER.indexOf(step);
+  const prev = STEP_ORDER[i - 1];
+  const next = STEP_ORDER[i + 1];
+  const skipping = isOptionalStep(step) && !stepDone(project, step);
+  const nextOpen = next ? stepUnlocked(project, next) : false;
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      {prev ? (
+        <button onClick={() => onGo(prev)} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-4 py-2.5 text-sm text-slate-300 hover:bg-white/[0.08] hover:text-white">
+          <ArrowRight className="size-4" />
+          مرحله قبل: {stepMeta(prev).title}
+        </button>
+      ) : (
+        <span />
+      )}
+      {next ? (
+        <button
+          onClick={() => onGo(next)}
+          disabled={!nextOpen}
+          title={nextOpen ? undefined : "اول این مرحله را تمام کن"}
+          className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-4 py-2.5 text-sm text-slate-300 hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {skipping ? "رد شدن از این مرحله" : "مرحله بعد"}: {stepMeta(next).title}
+          {isOptionalStep(next) && <span className="text-xs text-slate-500">(اختیاری)</span>}
+          <ArrowLeft className="size-4" />
+        </button>
+      ) : (
+        skipping && (
+          <button onClick={() => onGo("report")} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-4 py-2.5 text-sm text-slate-300 hover:bg-white/[0.08] hover:text-white">
+            رد شدن و بازگشت به گزارش نهایی
+            <ArrowLeft className="size-4" />
+          </button>
+        )
+      )}
     </div>
   );
 }

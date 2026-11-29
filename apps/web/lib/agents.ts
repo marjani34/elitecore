@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardCheck, Crown, ListChecks, Palette, Route, ScanSearch, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BarChart3, ClipboardCheck, Crown, Headphones, ListChecks, Palette, Route, ScanSearch, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasOutput, stepDone, stepUnlocked, type AgentKey, type Project, type StepKey } from "./data";
 
 export interface Persona {
@@ -164,6 +164,26 @@ export const AGENTS: AgentProfile[] = [
       "در حال نوشتن متن جلد…",
       "در حال چیدن صفحه‌های داخلی…",
       "در حال نوشتن توضیح تصویرها…",
+    ],
+  },
+  {
+    key: "trainer",
+    step: "manual",
+    name: "شیدا",
+    role: "مدرس پشتیبانی مشتری",
+    roleEn: "Support Trainer",
+    color: "#a3e635",
+    from: "#3f6212",
+    to: "#d9f99d",
+    icon: Headphones,
+    bio: "همه چیزهایی که درباره محصول می‌دانیم را به یک راهنمای آموزشی جامع برای تیم پشتیبانی تبدیل می‌کند؛ از معرفی محصول تا پرسش‌های متداول و عیب‌یابی.",
+    skills: ["نوشتن مستندات محصول", "طراحی پرسش‌های متداول", "عیب‌یابی و ارجاع"],
+    startLine: "همه چیز آماده است؛ راهنمای آموزشی تیم پشتیبانی را می‌نویسم.",
+    working: [
+      "در حال خواندن ویژگی‌ها و سفرهای کاربر…",
+      "در حال نوشتن پرسش‌های متداول…",
+      "در حال جمع‌کردن راه‌حل‌های عیب‌یابی…",
+      "در حال نوشتن پاسخ‌های آماده…",
     ],
   },
 ];

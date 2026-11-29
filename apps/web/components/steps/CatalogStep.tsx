@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, ImagePlus, LoaderCircle, Palette, PenLine, RefreshCw, Sparkles, Trash2, Upload, Wand2, X } from "lucide-react";
+import { ArrowLeft, Download, ImagePlus, LoaderCircle, Palette, PenLine, RefreshCw, Sparkles, Trash2, Upload, Wand2, X } from "lucide-react";
 import { AGENT_BY_STEP } from "@/lib/agents";
 import { api, errorText } from "@/lib/api";
 import { catalogOf, COLOR_PRESETS, saveCompany, setContentText } from "@/lib/catalog";
@@ -14,7 +14,7 @@ import { AgentWorking, StepFrame, type StepProps } from "./StepFrame";
 
 const SLOT_LABEL: Record<CatalogSlot, string> = { cover: "جلد", page1: "صفحه ۲", page2: "صفحه ۳", closing: "صفحه ۴" };
 
-export default function CatalogStep({ project, update, status, running, busy, liveLine, onRun }: StepProps) {
+export default function CatalogStep({ project, update, status, running, busy, liveLine, onRun, onGoto }: StepProps) {
   const agent = AGENT_BY_STEP.catalog;
   const catalog = catalogOf(project);
   const content = catalog.content;
@@ -98,10 +98,17 @@ export default function CatalogStep({ project, update, status, running, busy, li
         <BrandForm brand={catalog.brand} onChange={setBrand} />
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-5">
           <p className="text-xs text-slate-400">ساخت متن حدود ۳۰ ثانیه و هر تصویر حدود ۳۰ ثانیه طول می‌کشد.</p>
-          <button onClick={onRun} disabled={busy || !catalog.brand.name.trim()} className={btn.primary}>
-            <Sparkles className="size-4" />
-            ساخت کاتالوگ با {agent.name}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {onGoto && (
+              <button onClick={() => onGoto("manual")} className={btn.ghost}>
+                کاتالوگ نمی‌خواهم؛ رد شو
+              </button>
+            )}
+            <button onClick={onRun} disabled={busy || !catalog.brand.name.trim()} className={btn.primary}>
+              <Sparkles className="size-4" />
+              ساخت کاتالوگ با {agent.name}
+            </button>
+          </div>
         </div>
       </StepFrame>
     );
@@ -207,6 +214,22 @@ export default function CatalogStep({ project, update, status, running, busy, li
         <p className="mt-6 text-center text-xs text-slate-500">
           {fa(missing)} صفحه هنوز تصویر ندارد؛ در PDF به‌جای آن یک طرح رنگی ساده چاپ می‌شود.
         </p>
+      )}
+
+      {onGoto && !running && (
+        <button
+          onClick={() => onGoto("manual")}
+          className="mt-8 flex w-full items-center gap-4 rounded-2xl border border-lime-400/25 bg-gradient-to-l from-lime-500/[0.1] to-transparent p-5 text-right transition hover:border-lime-400/50"
+        >
+          <AgentAvatar persona={AGENT_BY_STEP.manual} size={48} status={project.manual ? "done" : "ready"} />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-white">مرحله بعد (اختیاری): راهنمای پشتیبانی</p>
+            <p className="mt-1 text-sm text-slate-400">
+              {AGENT_BY_STEP.manual.name} سند آموزشی کامل تیم پشتیبانی را می‌نویسد: معرفی محصول، ویژگی‌ها، سفرها، پرسش‌های متداول و عیب‌یابی.
+            </p>
+          </div>
+          <ArrowLeft className="size-5 shrink-0 text-lime-300" />
+        </button>
       )}
     </StepFrame>
   );

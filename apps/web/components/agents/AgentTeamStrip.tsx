@@ -1,7 +1,7 @@
 "use client";
 
 import { ADMIN, AGENTS, agentStatus, STATUS_LABEL, type AgentStatus } from "@/lib/agents";
-import { fa, type AgentKey, type Project, type StepKey } from "@/lib/data";
+import { fa, isOptionalStep, type AgentKey, type Project, type StepKey } from "@/lib/data";
 import AgentAvatar from "./AgentAvatar";
 
 const PILL: Record<AgentStatus, string> = {
@@ -12,7 +12,7 @@ const PILL: Record<AgentStatus, string> = {
   locked: "bg-white/5 text-slate-500 ring-white/10",
 };
 
-/** The agent team as a hand-off pipeline: admin → Kaveh → … → Mahsa. */
+/** The agent team as a hand-off pipeline: admin → Kaveh → … → Mahsa, then the optional post-delivery agents. Fits the width on desktop. */
 export default function AgentTeamStrip({
   project,
   running,
@@ -26,65 +26,90 @@ export default function AgentTeamStrip({
   selected: StepKey;
   onSelect: (s: StepKey) => void;
 }) {
+  const core = AGENTS.filter((a) => !isOptionalStep(a.step));
+  const extra = AGENTS.filter((a) => isOptionalStep(a.step));
+
+  const card = (agent: (typeof AGENTS)[number], n: number) => {
+    const status = agentStatus(project, agent, running);
+    const isSelected = selected === agent.step;
+    const bubble = status === "working" ? liveLine : status === "waiting" ? "کارم آماده است؛ بررسی و تأیید کن." : "";
+    return (
+      <button
+        onClick={() => status !== "locked" && onSelect(agent.step)}
+        disabled={status === "locked"}
+        title={`${agent.name} · ${agent.role}`}
+        className={`relative flex w-full min-w-0 flex-col items-center rounded-3xl border px-2 py-3.5 text-center transition-all duration-300 ${
+          isSelected ? "bg-white/[0.07]" : "bg-[#0d1328]/70 hover:bg-white/[0.04]"
+        } ${status === "locked" ? "cursor-not-allowed" : ""}`}
+        style={{
+          borderColor: isSelected ? `${agent.color}99` : "rgba(255,255,255,0.08)",
+          boxShadow: isSelected || status === "working" ? `0 20px 50px -25px ${agent.color}` : undefined,
+        }}
+      >
+        {bubble && (
+          <span
+            className="absolute -top-14 left-1/2 z-10 w-48 -translate-x-1/2 rounded-2xl px-3 py-2 text-[11px] leading-5 text-white shadow-xl animate-rise"
+            style={{ backgroundColor: `${agent.from}`, boxShadow: `0 10px 30px -10px ${agent.color}` }}
+          >
+            {bubble}
+            <span className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45" style={{ backgroundColor: agent.from }} />
+          </span>
+        )}
+        <span className="absolute top-2 right-3 text-[10px] font-bold text-slate-500">{fa(n)}</span>
+        <AgentAvatar persona={agent} size={isSelected ? 54 : 44} status={status} />
+        <p className="mt-2.5 max-w-full truncate text-sm font-extrabold text-white">{agent.name}</p>
+        {isSelected && <p className="mt-0.5 max-w-full truncate text-[11px] leading-5 text-slate-400">{agent.role}</p>}
+        <span className={`mt-2 max-w-full truncate rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${PILL[status]}`}>
+          {STATUS_LABEL[status]}
+        </span>
+      </button>
+    );
+  };
+
+  /** Selected agent gets more room; the others shrink to avatar + name + status. */
+  const slot = (agent: (typeof AGENTS)[number]) =>
+    `flex min-w-[84px] snap-start items-center transition-all duration-300 ${selected === agent.step ? "flex-[1.7] min-w-[150px]" : "flex-1"}`;
+
   return (
-    <div className="track-scroll -mx-4 overflow-x-auto px-4 pt-16 pb-4">
-      <ol className="flex min-w-max items-stretch">
-        <li className="flex items-center">
-          <div className="flex w-36 flex-col items-center rounded-3xl border border-amber-400/25 bg-amber-500/[0.06] px-3 py-4 text-center">
-            <AgentAvatar persona={ADMIN} size={54} human />
-            <p className="mt-3 text-sm font-extrabold text-white">{ADMIN.name}</p>
-            <p className="mt-0.5 text-[11px] leading-5 text-amber-200/80">{ADMIN.role}</p>
+    <div className="track-scroll -mx-4 snap-x overflow-x-auto px-4 pt-16 pb-4">
+      <ol className="flex w-full min-w-max items-stretch xl:min-w-0">
+        <li className="flex shrink-0 snap-start items-center">
+          <div className="flex w-24 flex-col items-center rounded-3xl border border-amber-400/25 bg-amber-500/[0.06] px-2 py-3.5 text-center" title={ADMIN.role}>
+            <AgentAvatar persona={ADMIN} size={44} human />
+            <p className="mt-2.5 text-sm font-extrabold text-white">{ADMIN.name}</p>
+            <p className="mt-0.5 text-[10px] leading-4 text-amber-200/80">مدیر محصول</p>
           </div>
           <Connector active={!!running} color={ADMIN.color} />
         </li>
 
-        {AGENTS.map((agent, i) => {
-          const status = agentStatus(project, agent, running);
-          const isSelected = selected === agent.step;
-          const bubble =
-            status === "working" ? liveLine : status === "waiting" ? "کارم آماده است؛ بررسی و تأیید کن." : "";
-          return (
-            <li key={agent.key} className="flex items-center">
-              <button
-                onClick={() => status !== "locked" && onSelect(agent.step)}
-                disabled={status === "locked"}
-                className={`relative flex w-40 flex-col items-center rounded-3xl border px-3 py-4 text-center transition ${
-                  isSelected ? "bg-white/[0.07]" : "bg-[#0d1328]/70 hover:bg-white/[0.04]"
-                } ${status === "locked" ? "cursor-not-allowed" : ""}`}
-                style={{
-                  borderColor: isSelected ? `${agent.color}99` : "rgba(255,255,255,0.08)",
-                  boxShadow: isSelected || status === "working" ? `0 20px 50px -25px ${agent.color}` : undefined,
-                }}
-              >
-                {bubble && (
-                  <span
-                    className="absolute -top-14 left-1/2 w-48 -translate-x-1/2 rounded-2xl px-3 py-2 text-[11px] leading-5 text-white shadow-xl animate-rise"
-                    style={{ backgroundColor: `${agent.from}`, boxShadow: `0 10px 30px -10px ${agent.color}` }}
-                  >
-                    {bubble}
-                    <span className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45" style={{ backgroundColor: agent.from }} />
-                  </span>
-                )}
-                <span className="absolute top-2.5 right-3 text-[10px] font-bold text-slate-500">{fa(i + 1)}</span>
-                <AgentAvatar persona={agent} size={54} status={status} />
-                <p className="mt-3 text-sm font-extrabold text-white">{agent.name}</p>
-                <p className="mt-0.5 text-[11px] leading-5 text-slate-400">{agent.role}</p>
-                <span className={`mt-2.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${PILL[status]}`}>
-                  {STATUS_LABEL[status]}
-                </span>
-              </button>
-              {i < AGENTS.length - 1 && <Connector active={status === "done"} color={agent.color} />}
-            </li>
-          );
-        })}
+        {core.map((agent, i) => (
+          <li key={agent.key} className={slot(agent)}>
+            {card(agent, i + 1)}
+            {i < core.length - 1 && <Connector active={agentStatus(project, agent, running) === "done"} color={agent.color} />}
+          </li>
+        ))}
+
+        {extra.length > 0 && (
+          <li className={`flex items-center transition-all duration-300 ${extra.some((a) => a.step === selected) ? "flex-[2.7]" : "flex-[2]"}`}>
+            <Connector active={!!project.report} color={core[core.length - 1].color} faint />
+            <div className="relative flex min-w-0 flex-1 items-stretch gap-2 self-stretch rounded-[28px] border border-dashed border-white/15 p-1.5">
+              <span className="absolute -top-2.5 right-4 bg-[#070b19] px-2 text-[10px] font-semibold text-slate-400">اختیاری · بعد از تحویل</span>
+              {extra.map((agent, i) => (
+                <div key={agent.key} className={`${slot(agent)} min-w-[84px]`}>
+                  {card(agent, core.length + i + 1)}
+                </div>
+              ))}
+            </div>
+          </li>
+        )}
       </ol>
     </div>
   );
 }
 
-function Connector({ active, color }: { active: boolean; color: string }) {
+function Connector({ active, color, faint }: { active: boolean; color: string; faint?: boolean }) {
   return (
-    <svg width="40" height="12" viewBox="0 0 40 12" className="shrink-0" aria-hidden>
+    <svg width="22" height="12" viewBox="0 0 40 12" preserveAspectRatio="none" className={`mx-0.5 shrink-0 ${faint ? "opacity-60" : ""}`} aria-hidden>
       <line
         x1="38"
         y1="6"

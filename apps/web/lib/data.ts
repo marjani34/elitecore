@@ -1,8 +1,8 @@
 /* ---------- Core types ---------- */
 
-export type StepKey = "source" | "features" | "journeys" | "criteria" | "approval" | "report" | "catalog" | "manual";
-export type ApprovableStep = Exclude<StepKey, "report" | "catalog" | "manual">;
-export type AgentKey = "scout" | "feature" | "journey" | "criteria" | "qa" | "reporter" | "designer" | "trainer";
+export type StepKey = "source" | "features" | "journeys" | "criteria" | "approval" | "report" | "catalog" | "manual" | "widget";
+export type ApprovableStep = Exclude<StepKey, "report" | "catalog" | "manual" | "widget">;
+export type AgentKey = "scout" | "feature" | "journey" | "criteria" | "qa" | "reporter" | "designer" | "trainer" | "integrator";
 export type Priority = "required" | "optional";
 export type Origin = "ai" | "admin";
 export type AcStatus = "pending" | "passed" | "failed" | "skipped";
@@ -225,6 +225,8 @@ export interface Project {
   report?: Report;
   catalog?: Catalog;
   manual?: Manual;
+  /** Step 9: the chat-widget embed snippet being previewed. */
+  widget?: { snippet: string; updatedAt: number };
   activity: Activity[];
   demo?: boolean;
 }
@@ -258,6 +260,7 @@ export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "report", title: "گزارش نهایی", short: "گزارش کامل آمادگی محصول برای تحویل" },
   { key: "catalog", title: "کاتالوگ محصول", short: "ساخت کاتالوگ چهارصفحه‌ای محصول برای مشتری؛ پیش‌نمایش و دانلود PDF" },
   { key: "manual", title: "راهنمای پشتیبانی", short: "سند جامع آموزش تیم پشتیبانی: معرفی محصول، ویژگی‌ها، سفرها، پرسش‌های متداول و عیب‌یابی" },
+  { key: "widget", title: "پیش‌نمایش ربات گفت‌وگو", short: "اسکریپت ویجت ربات را وارد کن و ببین روی سایت محصول چطور کار می‌کند" },
 ];
 export const STEP_ORDER = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_ORDER.indexOf(k);
@@ -286,11 +289,11 @@ export function activeCriteria(p: Project) {
 }
 
 export function stepDone(p: Project, k: StepKey): boolean {
-  return k === "report" ? !!p.report : k === "catalog" ? !!p.catalog?.content : k === "manual" ? !!p.manual : p.approved[k];
+  return k === "report" ? !!p.report : k === "catalog" ? !!p.catalog?.content : k === "manual" ? !!p.manual : k === "widget" ? !!p.widget?.snippet : p.approved[k];
 }
 
 /** Steps after the final report are optional: each opens once the report exists, and either can be skipped. */
-export const OPTIONAL_STEPS: StepKey[] = ["catalog", "manual"];
+export const OPTIONAL_STEPS: StepKey[] = ["catalog", "manual", "widget"];
 export const isOptionalStep = (k: StepKey) => OPTIONAL_STEPS.includes(k);
 export const CORE_STEPS: StepKey[] = STEP_ORDER.filter((s) => !isOptionalStep(s));
 
@@ -317,6 +320,8 @@ export function hasOutput(p: Project, k: StepKey): boolean {
       return !!p.catalog?.content;
     case "manual":
       return !!p.manual;
+    case "widget":
+      return !!p.widget?.snippet;
   }
 }
 

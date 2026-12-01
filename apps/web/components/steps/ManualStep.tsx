@@ -91,7 +91,7 @@ export default function ManualStep({ project, update, status, running, busy, liv
           </p>
           <div className="flex flex-wrap gap-2">
             {onGoto && (
-              <button onClick={() => onGoto("report")} className={btn.ghost}>
+              <button onClick={() => onGoto("widget")} className={btn.ghost}>
                 راهنما نمی‌خواهم؛ رد شو
               </button>
             )}

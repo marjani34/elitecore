@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ArrowLeft, CircleCheck, CircleX, Printer, RefreshCw } from "lucide-react";
 import { AGENTS, AGENT_BY_STEP } from "@/lib/agents";
-import { fa, pct } from "@/lib/data";
+import { fa, isOptionalStep, pct } from "@/lib/data";
 import { computeMetrics, type Tally } from "@/lib/metrics";
 import AgentAvatar from "../agents/AgentAvatar";
 import { btn, PriorityChip, Ring } from "../ui";
@@ -185,7 +185,7 @@ export default function ReportStep({ project, status, running, busy, liveLine, o
       <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
         <p className="font-bold text-white">تیمی که این گزارش را ساخت</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {AGENTS.filter((a) => a.key !== "designer" && a.key !== "trainer").map((a) => (
+          {AGENTS.filter((a) => !isOptionalStep(a.step)).map((a) => (
             <div key={a.key} className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-3">
               <AgentAvatar persona={a} size={40} status="done" />
               <div className="min-w-0">

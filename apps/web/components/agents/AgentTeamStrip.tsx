@@ -68,13 +68,13 @@ export default function AgentTeamStrip({
 
   /** Selected agent gets more room; the others shrink to avatar + name + status. */
   const slot = (agent: (typeof AGENTS)[number]) =>
-    `flex min-w-[84px] snap-start items-center transition-all duration-300 ${selected === agent.step ? "flex-[1.7] min-w-[150px]" : "flex-1"}`;
+    `flex min-w-[74px] snap-start items-center transition-all duration-300 ${selected === agent.step ? "flex-[1.7] min-w-[150px]" : "flex-1"}`;
 
   return (
     <div className="track-scroll -mx-4 snap-x overflow-x-auto px-4 pt-16 pb-4">
       <ol className="flex w-full min-w-max items-stretch xl:min-w-0">
         <li className="flex shrink-0 snap-start items-center">
-          <div className="flex w-24 flex-col items-center rounded-3xl border border-amber-400/25 bg-amber-500/[0.06] px-2 py-3.5 text-center" title={ADMIN.role}>
+          <div className="flex w-[84px] flex-col items-center rounded-3xl border border-amber-400/25 bg-amber-500/[0.06] px-2 py-3.5 text-center" title={ADMIN.role}>
             <AgentAvatar persona={ADMIN} size={44} human />
             <p className="mt-2.5 text-sm font-extrabold text-white">{ADMIN.name}</p>
             <p className="mt-0.5 text-[10px] leading-4 text-amber-200/80">مدیر محصول</p>
@@ -90,12 +90,15 @@ export default function AgentTeamStrip({
         ))}
 
         {extra.length > 0 && (
-          <li className={`flex items-center transition-all duration-300 ${extra.some((a) => a.step === selected) ? "flex-[2.7]" : "flex-[2]"}`}>
+          <li
+            className="flex items-center transition-all duration-300"
+            style={{ flexGrow: extra.length + (extra.some((a) => a.step === selected) ? 0.7 : 0), flexBasis: 0 }}
+          >
             <Connector active={!!project.report} color={core[core.length - 1].color} faint />
             <div className="relative flex min-w-0 flex-1 items-stretch gap-2 self-stretch rounded-[28px] border border-dashed border-white/15 p-1.5">
               <span className="absolute -top-2.5 right-4 bg-[#070b19] px-2 text-[10px] font-semibold text-slate-400">اختیاری · بعد از تحویل</span>
               {extra.map((agent, i) => (
-                <div key={agent.key} className={`${slot(agent)} min-w-[84px]`}>
+                <div key={agent.key} className={slot(agent)}>
                   {card(agent, core.length + i + 1)}
                 </div>
               ))}
@@ -109,7 +112,7 @@ export default function AgentTeamStrip({
 
 function Connector({ active, color, faint }: { active: boolean; color: string; faint?: boolean }) {
   return (
-    <svg width="22" height="12" viewBox="0 0 40 12" preserveAspectRatio="none" className={`mx-0.5 shrink-0 ${faint ? "opacity-60" : ""}`} aria-hidden>
+    <svg width="16" height="12" viewBox="0 0 40 12" preserveAspectRatio="none" className={`mx-0.5 shrink-0 ${faint ? "opacity-60" : ""}`} aria-hidden>
       <line
         x1="38"
         y1="6"

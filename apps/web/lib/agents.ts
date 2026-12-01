@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardCheck, Crown, Headphones, ListChecks, Palette, Route, ScanSearch, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BarChart3, Bot, ClipboardCheck, Crown, Headphones, ListChecks, Palette, Route, ScanSearch, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasOutput, stepDone, stepUnlocked, type AgentKey, type Project, type StepKey } from "./data";
 
 export interface Persona {
@@ -185,6 +185,21 @@ export const AGENTS: AgentProfile[] = [
       "در حال جمع‌کردن راه‌حل‌های عیب‌یابی…",
       "در حال نوشتن پاسخ‌های آماده…",
     ],
+  },
+  {
+    key: "integrator",
+    step: "widget",
+    name: "پویا",
+    role: "مسئول راه‌اندازی ربات گفت‌وگو",
+    roleEn: "Chatbot Integrator",
+    color: "#e879f9",
+    from: "#86198f",
+    to: "#f5d0fe",
+    icon: Bot,
+    bio: "اسکریپت ویجت ربات گفت‌وگو را روی یک نسخه آزمایشی از سایت محصول اجرا می‌کند و نشان می‌دهد درست بارگذاری می‌شود یا نه.",
+    skills: ["نصب ویجت", "عیب‌یابی اسکریپت", "آزمایش روی موبایل و دسکتاپ"],
+    startLine: "اسکریپت ربات را روی سایت آزمایشی اجرا می‌کنم.",
+    working: ["در حال خواندن اسکریپت…", "در حال ساخت صفحه آزمایشی…", "در حال بارگذاری ویجت…"],
   },
 ];
 

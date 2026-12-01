@@ -53,6 +53,8 @@ import ApprovalStep from "../steps/ApprovalStep";
 import ReportStep from "../steps/ReportStep";
 import CatalogStep from "../steps/CatalogStep";
 import ManualStep from "../steps/ManualStep";
+import WidgetStep from "../steps/WidgetStep";
+import { parseSnippet } from "@/lib/widget";
 
 type TaskResult = { apply: (p: Project) => Project; summary: string; demo?: boolean };
 /** Lets a long task report what it is doing (replaces the rotating "working" lines). */
@@ -75,6 +77,11 @@ const featurePayload = (f: Feature) => ({
 const TASKS: Record<AgentKey, (p: Project, progress: Progress, patch: Patch) => Promise<TaskResult>> = {
   designer: (p, progress, patch) => designerTask(p, progress, patch),
   trainer: (p, progress) => trainerTask(p, progress),
+  integrator: async (p) => {
+    const parsed = parseSnippet(p.widget?.snippet ?? "");
+    if (!parsed.ok) throw new Error(parsed.error || "اسکریپت معتبر نیست.");
+    return { summary: `اسکریپت ربات از ${parsed.host} را روی سایت آزمایشی اجرا کردم.`, apply: (x) => x };
+  },
   scout: async (p, progress) => {
     progress("در حال خواندن منبع و تقسیم آن به بخش‌ها…");
     const prep = await api.prepare({ gitUrl: p.source.gitUrl, markdown: p.source.markdown, markdownName: p.source.markdownName });
@@ -480,8 +487,8 @@ export default function Workspace({
     busy: !!running,
     liveLine,
     onRun: () => void run(agent.key, project),
-    onApprove: () => step !== "report" && step !== "catalog" && step !== "manual" && approve(step),
-    onReopen: () => step !== "report" && step !== "catalog" && step !== "manual" && reopen(step),
+    onApprove: () => step !== "report" && !isOptionalStep(step) && approve(step as ApprovableStep),
+    onReopen: () => step !== "report" && !isOptionalStep(step) && reopen(step as ApprovableStep),
     onGoto: (s: StepKey) => selectFromBar(s),
   };
 
@@ -556,8 +563,10 @@ export default function Workspace({
             <ReportStep {...props} />
           ) : step === "catalog" ? (
             <CatalogStep {...props} />
-          ) : (
+          ) : step === "manual" ? (
             <ManualStep {...props} />
+          ) : (
+            <WidgetStep {...props} />
           )}
           <StepNav project={project} step={step} onGo={selectFromBar} />
         </div>

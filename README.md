@@ -43,6 +43,12 @@ getting started, one chapter per feature (how-to, rules, known issues, FAQ, trou
 general FAQ, escalation, reply templates and a glossary. It downloads as Word (.docx, built in the browser), PDF
 (`/projects/<id>/manual?print=1`) or Markdown.
 
+Step 9 (Pouya, the chatbot integrator) previews a chat-widget embed snippet (e.g. `<script src="…/widget" bot="…">`)
+on a mock website of the product, on desktop and mobile. The snippet runs in an iframe sandboxed without
+`allow-same-origin`, so the third-party code cannot read the admin's session; in-memory storage/cookies are provided so
+widgets still work. Widget settings (position, colour, message, …) can be edited and the final snippet copied.
+Steps 7–9 are optional and open once the final report exists.
+
 ## API
 
 All routes except `/api/health` and `/api/auth/login` need `Authorization: Bearer <token>`.

@@ -51,6 +51,30 @@ async function request<T>(path: string, body?: unknown, method?: "GET" | "POST" 
   return data as T;
 }
 
+/** POST that returns audio bytes (null on 204 = the provider has no speech API). */
+async function requestAudio(path: string, body: unknown, signal?: AbortSignal): Promise<ArrayBuffer | null> {
+  const t = token();
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error)?.name === "AbortError") throw e;
+    throw new ApiError("اتصال به سرور برقرار نشد.", 0);
+  }
+  if (res.status === 204) return null;
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string | string[] };
+    const m = data.message;
+    throw new ApiError(Array.isArray(m) ? m.join("، ") : (m ?? `خطای سرور (${res.status})`), res.status);
+  }
+  return res.arrayBuffer();
+}
+
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : "خطای ناشناخته");
 
 export interface AiFeature {
@@ -169,4 +193,17 @@ export const api = {
     sourceCode?: string;
     context?: string;
   }) => request<{ chapter: ManualChapter } & Demo>("/agents/manual-feature", b),
+
+  /* Step 10: simulated call — one short request per turn, one per spoken sentence */
+  callTurn: (b: {
+    knowledge: string;
+    history: { role: "user" | "agent"; text: string }[];
+    hint: string;
+    text?: string;
+    audio?: string;
+    mime?: string;
+  }) => request<{ question: string; understood?: string; answer: string; unknown: boolean; end: boolean } & Demo>("/agents/call-turn", b),
+  callSpeech: (text: string, signal?: AbortSignal) => requestAudio("/agents/call-speech", { text }, signal),
+  callSummary: (b: { productName: string; turns: { role: "user" | "agent"; text: string; unknown?: boolean }[] }) =>
+    request<{ summary: string; unanswered: string[] } & Demo>("/agents/call-summary", b),
 };

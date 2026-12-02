@@ -188,6 +188,88 @@ export class LlmService {
     return null;
   }
 
+  /** Speech-to-text model: AI_STT_MODEL (default gpt-4o-transcribe — clearly better at Farsi than the mini model). */
+  private get sttModels(): string[] {
+    return [...new Set([this.first('AI_STT_MODEL') ?? 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'])];
+  }
+
+  /** Text-to-speech model: AI_TTS_MODEL (default gpt-4o-mini-tts, falls back to tts-1). */
+  private get ttsModels(): string[] {
+    return [...new Set([this.first('AI_TTS_MODEL') ?? 'gpt-4o-mini-tts', 'tts-1'])];
+  }
+
+  /**
+   * Transcribes one recorded utterance (Farsi). `hint` lists product words so names are spelled right.
+   * Throws a clear Farsi error when the provider has no speech API.
+   */
+  async transcribe(audio: Buffer, mime: string, hint: string): Promise<string> {
+    const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /wav/.test(mime) ? 'wav' : /mpeg|mp3/.test(mime) ? 'mp3' : 'webm';
+    for (const model of this.sttModels) {
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(audio)], { type: mime || 'audio/webm' }), `speech.${ext}`);
+      form.append('model', model);
+      form.append('language', 'fa');
+      form.append('response_format', 'json');
+      if (hint) form.append('prompt', hint.slice(0, model === 'whisper-1' ? 400 : 1200));
+      const res = await this.audioFetch('/audio/transcriptions', form, `Transcription (${model})`);
+      if (res.ok) {
+        const data = (await res.json()) as { text?: string };
+        return (data.text ?? '').trim();
+      }
+      const text = await res.text();
+      this.logger.warn(`STT model ${model} → ${res.status}: ${text.slice(0, 300)}`);
+      // Unreadable / too-short recording: treat as "nothing heard" so the call just keeps listening.
+      if (res.status === 400 && /too short|audio|file|duration/i.test(text)) return '';
+      if ([400, 403, 404, 405, 422].includes(res.status)) continue;
+      return this.fail(res.status, text);
+    }
+    throw new BadGatewayException('سرویس هوش مصنوعی فعلی تبدیل صدا به متن ندارد. می‌توانی سؤالت را تایپ کنی.');
+  }
+
+  /** Farsi speech for one short piece of text (mp3). Returns null when the provider has no speech API. */
+  async speech(text: string, voice: string): Promise<Buffer | null> {
+    for (const model of this.ttsModels) {
+      const modern = !model.startsWith('tts-');
+      const body = {
+        model,
+        input: text,
+        voice: modern ? voice : 'nova',
+        response_format: 'mp3',
+        ...(modern
+          ? {
+              instructions:
+                'Speak natural, fluent Persian (Farsi) with a native Tehrani accent. Warm, friendly and calm, like a helpful phone support agent. Lively, slightly brisk conversational pace (not slow), never robotic.',
+            }
+          : {}),
+      };
+      const res = await this.audioFetch('/audio/speech', JSON.stringify(body), `Speech (${model})`);
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+      const err = await res.text();
+      this.logger.warn(`TTS model ${model} → ${res.status}: ${err.slice(0, 300)}`);
+      if ([400, 403, 404, 405, 422].includes(res.status)) continue;
+      return this.fail(res.status, err);
+    }
+    return null;
+  }
+
+  private async audioFetch(path: string, body: FormData | string, label: string): Promise<Response> {
+    try {
+      return await fetch(`${this.baseUrl}${path}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          ...(typeof body === 'string' ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body,
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch (err) {
+      const reason = netReason(err);
+      this.logger.error(`${label} request failed: ${reason}`);
+      throw new BadGatewayException(`سرور به سرویس صدا دسترسی ندارد: ${reason}`);
+    }
+  }
+
   /** Connectivity check for /api/health: can this server reach the AI provider at all? (no key, no cost) */
   async ping(): Promise<{ host: string; reachable: boolean; status?: number; ms: number; error?: string }> {
     const host = new URL(this.baseUrl).host;

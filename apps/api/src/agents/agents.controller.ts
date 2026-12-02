@@ -1,4 +1,5 @@
-import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AgentsService } from './agents.service';
 
@@ -61,5 +62,27 @@ export class AgentsController {
   @HttpCode(200)
   manualFeature(@Body() body: Body) {
     return this.agents.manualFeature(body ?? {});
+  }
+
+  @Post('call-turn')
+  @HttpCode(200)
+  callTurn(@Body() body: Body) {
+    return this.agents.callTurn(body ?? {});
+  }
+
+  /** Returns raw mp3 bytes, or 204 when the provider has no speech API. */
+  @Post('call-speech')
+  async callSpeech(@Body() body: Body, @Res() res: Response) {
+    const audio = await this.agents.callSpeech(body ?? {});
+    if (!audio) return res.status(204).end();
+    res.status(200).setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.end(audio);
+  }
+
+  @Post('call-summary')
+  @HttpCode(200)
+  callSummary(@Body() body: Body) {
+    return this.agents.callSummary(body ?? {});
   }
 }

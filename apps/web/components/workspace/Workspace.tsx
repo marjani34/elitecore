@@ -54,6 +54,7 @@ import ReportStep from "../steps/ReportStep";
 import CatalogStep from "../steps/CatalogStep";
 import ManualStep from "../steps/ManualStep";
 import WidgetStep from "../steps/WidgetStep";
+import CallStep from "../steps/CallStep";
 import { parseSnippet } from "@/lib/widget";
 
 type TaskResult = { apply: (p: Project) => Project; summary: string; demo?: boolean };
@@ -81,6 +82,24 @@ const TASKS: Record<AgentKey, (p: Project, progress: Progress, patch: Patch) => 
     const parsed = parseSnippet(p.widget?.snippet ?? "");
     if (!parsed.ok) throw new Error(parsed.error || "اسکریپت معتبر نیست.");
     return { summary: `اسکریپت ربات از ${parsed.host} را روی سایت آزمایشی اجرا کردم.`, apply: (x) => x };
+  },
+  voice: async (p) => {
+    // Step 10 – after a call: summary and the questions Raha could not answer.
+    const call = [...(p.calls ?? [])].reverse().find((c) => !c.summary);
+    if (!call) return { summary: "همه تماس‌ها خلاصه دارند.", apply: (x) => x };
+    const r = await api.callSummary({
+      productName: p.name,
+      turns: call.turns.map((t) => ({ role: t.role, text: t.text, unknown: t.unknown })),
+    });
+    const n = r.unanswered.length;
+    return {
+      demo: r.demo,
+      summary: `خلاصه تماس را نوشتم.${n ? ` ${fa(n)} سؤال بود که جوابش را نداشتم؛ فهرستشان را زیر تماس گذاشتم.` : " به همه سؤال‌ها جواب دادم."}`,
+      apply: (x) => ({
+        ...x,
+        calls: (x.calls ?? []).map((c) => (c.id === call.id ? { ...c, summary: r.summary, unanswered: r.unanswered } : c)),
+      }),
+    };
   },
   scout: async (p, progress) => {
     progress("در حال خواندن منبع و تقسیم آن به بخش‌ها…");
@@ -565,8 +584,10 @@ export default function Workspace({
             <CatalogStep {...props} />
           ) : step === "manual" ? (
             <ManualStep {...props} />
-          ) : (
+          ) : step === "widget" ? (
             <WidgetStep {...props} />
+          ) : (
+            <CallStep {...props} />
           )}
           <StepNav project={project} step={step} onGo={selectFromBar} />
         </div>

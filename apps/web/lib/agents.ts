@@ -1,4 +1,4 @@
-import { BarChart3, Bot, ClipboardCheck, Crown, Headphones, ListChecks, Palette, Route, ScanSearch, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BarChart3, Bot, ClipboardCheck, Crown, Headphones, ListChecks, Palette, PhoneCall, Route, ScanSearch, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasOutput, stepDone, stepUnlocked, type AgentKey, type Project, type StepKey } from "./data";
 
 export interface Persona {
@@ -200,6 +200,21 @@ export const AGENTS: AgentProfile[] = [
     skills: ["نصب ویجت", "عیب‌یابی اسکریپت", "آزمایش روی موبایل و دسکتاپ"],
     startLine: "اسکریپت ربات را روی سایت آزمایشی اجرا می‌کنم.",
     working: ["در حال خواندن اسکریپت…", "در حال ساخت صفحه آزمایشی…", "در حال بارگذاری ویجت…"],
+  },
+  {
+    key: "voice",
+    step: "call",
+    name: "رها",
+    role: "کارشناس پاسخ‌گویی تلفنی",
+    roleEn: "Voice Support Agent",
+    color: "#fb7185",
+    from: "#9f1239",
+    to: "#fda4af",
+    icon: PhoneCall,
+    bio: "پشت خط تلفن محصول می‌نشیند و به فارسی، با صدا، به سؤال‌های تو درباره محصول جواب می‌دهد؛ فقط از روی چیزهایی که تیم درباره محصول فهمیده.",
+    skills: ["گفت‌وگوی صوتی فارسی", "پاسخ از روی دانش محصول", "شناسایی سؤال‌های بی‌پاسخ"],
+    startLine: "تماس تمام شد؛ خلاصه تماس و سؤال‌های بی‌پاسخ را می‌نویسم.",
+    working: ["در حال مرور گفت‌وگو…", "در حال نوشتن خلاصه تماس…", "در حال پیدا کردن سؤال‌های بی‌پاسخ…"],
   },
 ];
 

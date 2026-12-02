@@ -1,16 +1,19 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { LlmService } from '../llm/llm.service';
 import { clip, list, priority, str, strList } from '../common/clean';
 import { PROMPTS } from './agents.prompts';
 import { mockCriteria, mockFeatures, mockJourneys, mockReport, mockReview, type FeatureIn } from './agents.mock';
 import { cleanCatalog, hex, mockCatalog } from './catalog';
 import { cleanFeature, cleanOverview, mockFeature, mockOverview } from './manual';
+import { CALL_PROMPTS, cleanTranscript, mockAnswer, VOICES } from './call';
 import { COMPACTION_NOTE, findModules, mapLimit, splitModules, stripAgentBoilerplate } from '../sources/markdown-digest';
 
 /** How much module-summary context the journeys/criteria agents get, and source code per review batch. */
 const STEP_CONTEXT = 60_000;
 const REVIEW_CODE = 40_000;
 const SMALL_MARKDOWN = 50_000;
+/** Product knowledge Raha gets on every call turn (kept as a stable prefix so the provider can cache it). */
+const CALL_KNOWLEDGE = 70_000;
 
 type Body = Record<string, unknown>;
 
@@ -37,6 +40,8 @@ function featuresIn(v: unknown): FeatureIn[] {
  */
 @Injectable()
 export class AgentsService {
+  private readonly logger = new Logger('Call');
+
   constructor(private readonly llm: LlmService) {}
 
   /** Step 2 – Niloufar lists the features the product already has. */
@@ -215,6 +220,68 @@ export class AgentsService {
     if (this.llm.isDemo) return { demo: true, image: null };
     const r = await this.llm.image(prompt);
     return { image: r?.dataUrl ?? null, model: r?.model, unavailable: !r };
+  }
+
+  /**
+   * Step 10 – Raha: one turn of the call. Takes the user's recorded audio (base64) or typed text,
+   * transcribes it (Farsi) and answers from the product knowledge the client sends.
+   */
+  async callTurn(b: Body) {
+    const knowledge = clip(b.knowledge, CALL_KNOWLEDGE);
+    const history = list(b.history, 40)
+      .map((t) => ({ role: t.role === 'agent' ? 'Raha' : 'User', text: str(t.text, 1200) }))
+      .filter((t) => t.text)
+      .slice(-16);
+
+    let question = str(b.text, 1000);
+    const audio = typeof b.audio === 'string' ? b.audio : '';
+    this.logger.log(`turn received: audio ${Math.round((audio.length * 3) / 4 / 1024)} KB, text ${question.length} chars`);
+    if (!question && audio) {
+      if (this.llm.isDemo) throw new BadRequestException('در حالت نمایشی صدا پشتیبانی نمی‌شود؛ سؤالت را تایپ کن.');
+      if (audio.length > 6_000_000) throw new BadRequestException('صدای ضبط‌شده خیلی طولانی است.');
+      const buf = Buffer.from(audio, 'base64');
+      const heard = await this.llm.transcribe(buf, str(b.mime, 80), str(b.hint, 1200));
+      question = cleanTranscript(heard);
+      this.logger.log(`turn: ${Math.round(buf.length / 1024)} KB ${str(b.mime, 40)} → heard ${heard.length} chars${question ? '' : ' (nothing usable)'}`);
+    }
+    if (!question) return { question: '', answer: '', unknown: false, end: false };
+
+    if (this.llm.isDemo) return { demo: true, question, ...mockAnswer(question, knowledge) };
+    const r = await this.llm.json<Body>(CALL_PROMPTS.answer, `KNOWLEDGE:\n${knowledge}\n\nCONVERSATION SO FAR:\n${
+      history.map((t) => `${t.role}: ${t.text}`).join('\n') || '(call just started)'
+    }\n\nUSER NOW SAYS:\n${question}`);
+    return {
+      question,
+      understood: str(r.understood, 1000) || question,
+      answer: str(r.answer, 2000) || 'ببخشید، متوجه نشدم. می‌شه دوباره بگید؟',
+      unknown: r.unknown === true,
+      end: r.end === true,
+    };
+  }
+
+  /** Step 10 – speech for one sentence (mp3). null when the provider has no speech API (the call then shows text only). */
+  async callSpeech(b: Body): Promise<Buffer | null> {
+    const text = str(b.text, 800);
+    if (!text) throw new BadRequestException('متنی برای خواندن ارسال نشده است.');
+    if (this.llm.isDemo) return null;
+    const asked = str(b.voice, 20);
+    const voice = VOICES.includes(asked) ? asked : (process.env.AI_TTS_VOICE?.trim() || 'coral');
+    return this.llm.speech(text, voice);
+  }
+
+  /** Step 10 – after hanging up: a short summary and the questions Raha could not answer. */
+  async callSummary(b: Body) {
+    const turns = list(b.turns, 200)
+      .map((t) => ({ role: t.role === 'agent' ? 'agent' : 'user', text: str(t.text, 1200), unknown: t.unknown === true }))
+      .filter((t) => t.text);
+    const unknownQs = turns.flatMap((t, i) => (t.role === 'agent' && t.unknown && turns[i - 1]?.role === 'user' ? [turns[i - 1].text] : []));
+    const asked = turns.filter((t) => t.role === 'user').length;
+    if (!asked) return { summary: 'در این تماس سؤالی پرسیده نشد.', unanswered: [] };
+    if (this.llm.isDemo) {
+      return { demo: true, summary: `در این تماس ${asked} سؤال پرسیده شد (حالت نمایشی).`, unanswered: unknownQs.slice(0, 10) };
+    }
+    const r = await this.llm.json<Body>(CALL_PROMPTS.summary, { product: str(b.productName, 120), transcript: turns });
+    return { summary: str(r.summary, 1500), unanswered: strList(r.unanswered, 10, 300) };
   }
 
   /** Step 8 – Shida: general chapters of the support manual (product overview, onboarding, FAQ, escalation…). */

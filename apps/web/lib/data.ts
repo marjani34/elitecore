@@ -1,8 +1,8 @@
 /* ---------- Core types ---------- */
 
-export type StepKey = "source" | "features" | "journeys" | "criteria" | "approval" | "report" | "catalog" | "manual" | "widget";
-export type ApprovableStep = Exclude<StepKey, "report" | "catalog" | "manual" | "widget">;
-export type AgentKey = "scout" | "feature" | "journey" | "criteria" | "qa" | "reporter" | "designer" | "trainer" | "integrator";
+export type StepKey = "source" | "features" | "journeys" | "criteria" | "approval" | "report" | "catalog" | "manual" | "widget" | "call";
+export type ApprovableStep = Exclude<StepKey, "report" | "catalog" | "manual" | "widget" | "call">;
+export type AgentKey = "scout" | "feature" | "journey" | "criteria" | "qa" | "reporter" | "designer" | "trainer" | "integrator" | "voice";
 export type Priority = "required" | "optional";
 export type Origin = "ai" | "admin";
 export type AcStatus = "pending" | "passed" | "failed" | "skipped";
@@ -181,6 +181,31 @@ export interface Manual {
   generatedAt: number;
 }
 
+/* ---------- Simulated call (step 10) ---------- */
+
+export interface CallTurn {
+  role: "user" | "agent";
+  text: string;
+  at: number;
+  /** Agent turns: Raha had no information for this question. */
+  unknown?: boolean;
+  /** User turns: typed instead of spoken. */
+  typed?: boolean;
+  /** User turns: the raw speech-recognition text, when Raha understood it differently (text = what she understood). */
+  heard?: string;
+}
+
+export interface CallRecord {
+  id: string;
+  startedAt: number;
+  endedAt: number;
+  turns: CallTurn[];
+  summary?: string;
+  unanswered?: string[];
+  /** Summary could not be written (Raha retries when the step is opened again). */
+  summaryFailed?: boolean;
+}
+
 export interface Activity {
   id: string;
   actor: AgentKey | "admin";
@@ -227,6 +252,8 @@ export interface Project {
   manual?: Manual;
   /** Step 9: the chat-widget embed snippet being previewed. */
   widget?: { snippet: string; updatedAt: number };
+  /** Step 10: simulated voice calls with Raha (newest last). */
+  calls?: CallRecord[];
   activity: Activity[];
   demo?: boolean;
 }
@@ -261,6 +288,7 @@ export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "catalog", title: "کاتالوگ محصول", short: "ساخت کاتالوگ چهارصفحه‌ای محصول برای مشتری؛ پیش‌نمایش و دانلود PDF" },
   { key: "manual", title: "راهنمای پشتیبانی", short: "سند جامع آموزش تیم پشتیبانی: معرفی محصول، ویژگی‌ها، سفرها، پرسش‌های متداول و عیب‌یابی" },
   { key: "widget", title: "پیش‌نمایش ربات گفت‌وگو", short: "اسکریپت ویجت ربات را وارد کن و ببین روی سایت محصول چطور کار می‌کند" },
+  { key: "call", title: "تماس آزمایشی", short: "به رها زنگ بزن و به فارسی، با صدا، هر سؤالی درباره محصول داری بپرس" },
 ];
 export const STEP_ORDER = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_ORDER.indexOf(k);
@@ -289,11 +317,11 @@ export function activeCriteria(p: Project) {
 }
 
 export function stepDone(p: Project, k: StepKey): boolean {
-  return k === "report" ? !!p.report : k === "catalog" ? !!p.catalog?.content : k === "manual" ? !!p.manual : k === "widget" ? !!p.widget?.snippet : p.approved[k];
+  return k === "report" ? !!p.report : k === "catalog" ? !!p.catalog?.content : k === "manual" ? !!p.manual : k === "widget" ? !!p.widget?.snippet : k === "call" ? !!p.calls?.length : p.approved[k];
 }
 
 /** Steps after the final report are optional: each opens once the report exists, and either can be skipped. */
-export const OPTIONAL_STEPS: StepKey[] = ["catalog", "manual", "widget"];
+export const OPTIONAL_STEPS: StepKey[] = ["catalog", "manual", "widget", "call"];
 export const isOptionalStep = (k: StepKey) => OPTIONAL_STEPS.includes(k);
 export const CORE_STEPS: StepKey[] = STEP_ORDER.filter((s) => !isOptionalStep(s));
 
@@ -322,6 +350,8 @@ export function hasOutput(p: Project, k: StepKey): boolean {
       return !!p.manual;
     case "widget":
       return !!p.widget?.snippet;
+    case "call":
+      return !!p.calls?.length;
   }
 }
 

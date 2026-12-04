@@ -204,7 +204,7 @@ export const AGENTS: AgentProfile[] = [
   {
     key: "voice",
     step: "call",
-    name: "رها",
+    name: "الناز",
     role: "کارشناس پاسخ‌گویی تلفنی",
     roleEn: "Voice Support Agent",
     color: "#fb7185",

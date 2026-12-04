@@ -187,11 +187,11 @@ export interface CallTurn {
   role: "user" | "agent";
   text: string;
   at: number;
-  /** Agent turns: Raha had no information for this question. */
+  /** Agent turns: Elnaz had no information for this question. */
   unknown?: boolean;
   /** User turns: typed instead of spoken. */
   typed?: boolean;
-  /** User turns: the raw speech-recognition text, when Raha understood it differently (text = what she understood). */
+  /** User turns: the raw speech-recognition text, when Elnaz understood it differently (text = what she understood). */
   heard?: string;
 }
 
@@ -202,7 +202,7 @@ export interface CallRecord {
   turns: CallTurn[];
   summary?: string;
   unanswered?: string[];
-  /** Summary could not be written (Raha retries when the step is opened again). */
+  /** Summary could not be written (Elnaz retries when the step is opened again). */
   summaryFailed?: boolean;
 }
 
@@ -252,7 +252,7 @@ export interface Project {
   manual?: Manual;
   /** Step 9: the chat-widget embed snippet being previewed. */
   widget?: { snippet: string; updatedAt: number };
-  /** Step 10: simulated voice calls with Raha (newest last). */
+  /** Step 10: simulated voice calls with Elnaz (newest last). */
   calls?: CallRecord[];
   activity: Activity[];
   demo?: boolean;
@@ -288,7 +288,7 @@ export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "catalog", title: "کاتالوگ محصول", short: "ساخت کاتالوگ چهارصفحه‌ای محصول برای مشتری؛ پیش‌نمایش و دانلود PDF" },
   { key: "manual", title: "راهنمای پشتیبانی", short: "سند جامع آموزش تیم پشتیبانی: معرفی محصول، ویژگی‌ها، سفرها، پرسش‌های متداول و عیب‌یابی" },
   { key: "widget", title: "پیش‌نمایش ربات گفت‌وگو", short: "اسکریپت ویجت ربات را وارد کن و ببین روی سایت محصول چطور کار می‌کند" },
-  { key: "call", title: "تماس آزمایشی", short: "به رها زنگ بزن و به فارسی، با صدا، هر سؤالی درباره محصول داری بپرس" },
+  { key: "call", title: "تماس آزمایشی", short: "به الناز زنگ بزن و به فارسی، با صدا، هر سؤالی درباره محصول داری بپرس" },
 ];
 export const STEP_ORDER = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_ORDER.indexOf(k);

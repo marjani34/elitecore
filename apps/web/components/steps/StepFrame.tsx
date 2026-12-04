@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleCheck, Lock, Pencil, Play } from "lucide-react";
+import { createContext, useContext } from "react";
+import { CircleCheck, Lock, Pencil, Play, Printer } from "lucide-react";
 import { AGENT_BY_STEP, STATUS_LABEL, type AgentStatus } from "@/lib/agents";
 import { fa, isOptionalStep, stepIndex, stepMeta, type Project, type StepKey } from "@/lib/data";
 import type { ProjectUpdater } from "@/lib/store";
@@ -20,6 +21,14 @@ export interface StepProps {
   onGoto?: (step: StepKey) => void;
 }
 
+/** Lets every step header offer "Print / PDF" (set by the workspace). */
+export const PrintContext = createContext<{ projectId: string; canPrint: (step: StepKey) => boolean } | null>(null);
+
+/** Steps with their own print/PDF button elsewhere in their header. */
+const OWN_PRINT_BUTTON: StepKey[] = ["manual", "catalog"];
+
+export const openPrint = (projectId: string, part: string) => window.open(`/projects/${projectId}/print?part=${part}&print=1`, "_blank");
+
 export function StepFrame({
   step,
   status,
@@ -33,6 +42,8 @@ export function StepFrame({
 }) {
   const agent = AGENT_BY_STEP[step];
   const meta = stepMeta(step);
+  const print = useContext(PrintContext);
+  const printable = !!print && status !== "locked" && !OWN_PRINT_BUTTON.includes(step) && print.canPrint(step);
   return (
     <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#0d1328]/80 backdrop-blur">
       <header
@@ -49,7 +60,17 @@ export function StepFrame({
           <h2 className="mt-1 text-xl font-black text-white sm:text-2xl">{meta.title}</h2>
           <p className="mt-1 text-sm text-slate-400">{meta.short}</p>
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {(actions || printable) && (
+          <div className="flex flex-wrap gap-2">
+            {printable && (
+              <button onClick={() => openPrint(print.projectId, step)} className={btn.ghost} title="نسخه قابل چاپ این مرحله (A4) / ذخیره به PDF">
+                <Printer className="size-4" />
+                چاپ / PDF
+              </button>
+            )}
+            {actions}
+          </div>
+        )}
       </header>
       <div className="p-5 sm:p-6">{children}</div>
     </section>

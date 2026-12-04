@@ -44,7 +44,8 @@ import type { ProjectUpdater, SaveState } from "@/lib/store";
 import AgentTeamStrip from "../agents/AgentTeamStrip";
 import CompactTeamBar from "../agents/CompactTeamBar";
 import ActivityFeed from "../agents/ActivityFeed";
-import { LockedStep, StepFrame, type StepProps } from "../steps/StepFrame";
+import { LockedStep, PrintContext, StepFrame, type StepProps } from "../steps/StepFrame";
+import { canPrint, isPrintPart } from "../print/PrintSections";
 import SourceStep from "../steps/SourceStep";
 import FeaturesStep from "../steps/FeaturesStep";
 import JourneysStep from "../steps/JourneysStep";
@@ -84,7 +85,7 @@ const TASKS: Record<AgentKey, (p: Project, progress: Progress, patch: Patch) => 
     return { summary: `اسکریپت ربات از ${parsed.host} را روی سایت آزمایشی اجرا کردم.`, apply: (x) => x };
   },
   voice: async (p) => {
-    // Step 10 – after a call: summary and the questions Raha could not answer.
+    // Step 10 – after a call: summary and the questions Elnaz could not answer.
     const call = [...(p.calls ?? [])].reverse().find((c) => !c.summary);
     if (!call) return { summary: "همه تماس‌ها خلاصه دارند.", apply: (x) => x };
     const r = await api.callSummary({
@@ -563,6 +564,7 @@ export default function Workspace({
       <div ref={stepTopRef} />
 
       <div className="mt-2 grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <PrintContext.Provider value={{ projectId: project.id, canPrint: (s) => isPrintPart(s) && canPrint(project, s) }}>
         <div className="min-w-0">
           {!stepUnlocked(project, step) ? (
             <StepFrame step={step} status="locked">
@@ -591,6 +593,7 @@ export default function Workspace({
           )}
           <StepNav project={project} step={step} onGo={selectFromBar} />
         </div>
+        </PrintContext.Provider>
 
         <div className="xl:sticky xl:top-20 xl:h-[calc(100vh-6rem)]">
           <div className="h-[460px] xl:h-full">

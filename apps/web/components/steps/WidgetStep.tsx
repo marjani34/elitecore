@@ -29,6 +29,7 @@ import {
   parseSnippet,
   previewDocument,
   PREVIEW_SANDBOX,
+  previewUrl,
   setAttr,
   type MockSite,
   type ParsedSnippet,
@@ -198,6 +199,7 @@ function Preview({
   }, [project, dark, liveParsed]);
 
   const doc = useMemo(() => previewDocument(live, site), [live, site]);
+  const src = useMemo(() => previewUrl(doc), [doc]);
   const key = `${run}-${device}-${doc.length}-${dark}`;
 
   /* Diagnostics from the sandboxed page */
@@ -296,7 +298,7 @@ function Preview({
                   ref={frame}
                   title="پیش‌نمایش ربات"
                   sandbox={PREVIEW_SANDBOX}
-                  srcDoc={doc}
+                  src={src}
                   className="block w-full bg-white"
                   style={{ height: tall ? "calc(100vh - 220px)" : 620 }}
                 />
@@ -310,7 +312,7 @@ function Preview({
                     ref={frame}
                     title="پیش‌نمایش ربات"
                     sandbox={PREVIEW_SANDBOX}
-                    srcDoc={doc}
+                    src={src}
                     className="block w-full"
                     style={{ height: tall ? "calc(100vh - 220px)" : 760 }}
                   />

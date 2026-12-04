@@ -157,5 +157,17 @@ ${snippet}
 </body></html>`;
 }
 
-/** Iframe sandbox: scripts and forms run, popups open, but never with this app's origin. */
-export const PREVIEW_SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals";
+/**
+ * The preview page as a data: URL. A data: document always gets its own opaque origin, so the pasted script can
+ * never read this app's storage (the admin session), even though the sandbox below allows "same origin".
+ * (Never switch back to srcDoc with allow-same-origin: srcDoc pages inherit the app's origin.)
+ */
+export const previewUrl = (doc: string) => `data:text/html;charset=utf-8,${encodeURIComponent(doc)}`;
+
+/**
+ * Iframe sandbox. Sandbox flags are inherited by frames the widget opens inside the page, so the widget's own chat
+ * frame (e.g. https://chatbot.example.com) needs allow-same-origin to keep its real origin and storage; without it
+ * the chat window loads as an empty white panel. The preview page itself stays opaque because it is a data: URL.
+ */
+export const PREVIEW_SANDBOX =
+  "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals";

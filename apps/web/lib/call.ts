@@ -3,7 +3,7 @@
 import { activeCriteria, confirmedFeatures, fa, type Project } from "./data";
 import { computeMetrics } from "./metrics";
 
-/* ---------- What Raha knows ---------- */
+/* ---------- What Elnaz knows ---------- */
 
 const KNOWLEDGE_LIMIT = 68_000;
 const STATUS_FA: Record<string, string> = { passed: "کار می‌کند (تأیید شده)", failed: "کار نمی‌کند (رد شده)", skipped: "در این نسخه بررسی/تحویل نشده", pending: "هنوز بررسی نشده" };
@@ -116,10 +116,10 @@ export function speechHint(p: Project): string {
     "ثبت‌نام، ورود، نام کاربری، رمز عبور، حساب کاربری، پروفایل، سفر کاربر (یوزر جرنی)، ویژگی، معیار پذیرش، پرداخت، اشتراک، تنظیمات، داشبورد، پشتیبانی";
   const product = [...confirmedFeatures(p).map((f) => f.title), ...p.journeys.filter((j) => j.checked).map((j) => j.title), ...(p.analysis?.modules ?? [])];
   const unique = [...new Set(product)].join("، ");
-  return `تماس تلفنی فارسی با رها، پشتیبان محصول «${p.name}». کاربر درباره ثبت‌نام، استفاده و ویژگی‌های محصول سؤال می‌پرسد. واژه‌های رایج: ${common}. واژه‌های محصول: ${unique}`.slice(0, 1200);
+  return `تماس تلفنی فارسی با الناز، پشتیبان محصول «${p.name}». کاربر درباره ثبت‌نام، استفاده و ویژگی‌های محصول سؤال می‌پرسد. واژه‌های رایج: ${common}. واژه‌های محصول: ${unique}`.slice(0, 1200);
 }
 
-export const greeting = (p: Project) => `سلام، رها هستم از پشتیبانی ${p.name}. در خدمتم؛ هر سؤالی درباره محصول دارید بپرسید.`;
+export const greeting = (p: Project) => `سلام، الناز هستم از پشتیبانی ${p.name}. در خدمتم؛ هر سؤالی درباره محصول دارید بپرسید.`;
 
 /** Splits an answer into short sentences so the first one can be spoken while the rest are still being made. */
 export function sentences(text: string): string[] {
@@ -157,21 +157,21 @@ export function blobToBase64(b: Blob): Promise<string> {
 
 export type MicMode = "off" | "listen" | "barge";
 
-/** How fast Raha speaks: 1 = as generated. A little faster feels more like a real phone agent. */
+/** How fast Elnaz speaks: 1 = as generated. A little faster feels more like a real phone agent. */
 const SPEECH_RATE = 1.12;
 const TICK = 50;
 /** Speech threshold never goes below this (quiet room) or above MAX_THRESHOLD (so normal speech is always heard). */
 const MIN_LEVEL = 0.006;
 const MAX_THRESHOLD = 0.03;
 const START_MS = 200; // this much speech starts an utterance
-const BARGE_MS = 450; // louder speech for this long interrupts Raha
+const BARGE_MS = 450; // louder speech for this long interrupts Elnaz
 const END_SILENCE_MS = 950; // this much silence after speech ends the utterance
 const MAX_UTTERANCE_MS = 40_000;
 const IDLE_RESTART_MS = 20_000; // drop long silent recordings so uploads stay small
 
 /**
  * One call's audio. The page drives it: `setMode("listen")` waits for the user to talk and calls `onUtterance`
- * with the recording when they stop; `setMode("barge")` (while Raha speaks) calls `onBargeIn` if the user talks over her.
+ * with the recording when they stop; `setMode("barge")` (while Elnaz speaks) calls `onBargeIn` if the user talks over her.
  */
 export class CallAudio {
   ctx: AudioContext;
@@ -183,7 +183,7 @@ export class CallAudio {
   private source: { stop: () => void } | null = null;
   private stopPlay: (() => void) | null = null;
   private mode: MicMode = "off";
-  /** Background-noise level, learned only while listening (never from Raha's own voice). */
+  /** Background-noise level, learned only while listening (never from Elnaz's own voice). */
   private floor = 0.003;
   private peak = 0;
   private lastLog = 0;
@@ -268,7 +268,7 @@ export class CallAudio {
     else this.startRecorder();
   }
 
-  /** The user pressed "talk": start an utterance now (stops Raha if she is speaking). */
+  /** The user pressed "talk": start an utterance now (stops Elnaz if she is speaking). */
   forceListen() {
     this.stopPlayback();
     this.setMode("listen");
@@ -299,7 +299,7 @@ export class CallAudio {
       ? () => {
           const type = rec.mimeType || this.mime || "audio/webm";
           const blob = new Blob((rec as MediaRecorder & { chunks?: Blob[] }).chunks ?? [], { type });
-          console.log(`[call] recorded ${Math.round(blob.size / 1024)} KB (${type}) → sending to Raha`);
+          console.log(`[call] recorded ${Math.round(blob.size / 1024)} KB (${type}) → sending to Elnaz`);
           this.onUtterance(blob, type);
         }
       : null;
@@ -322,7 +322,7 @@ export class CallAudio {
 
     const barge = this.mode === "barge";
     const listenThreshold = Math.min(MAX_THRESHOLD, Math.max(MIN_LEVEL, this.floor * 2.5));
-    // Talking over Raha must be clearly louder than her echo in the mic.
+    // Talking over Elnaz must be clearly louder than her echo in the mic.
     const threshold = barge ? Math.max(0.03, listenThreshold * 2.5) : listenThreshold;
     if (!barge && !this.speaking && lvl < threshold) this.floor = Math.min(0.012, this.floor * 0.97 + lvl * 0.03);
 
@@ -338,7 +338,7 @@ export class CallAudio {
     if (!this.speaking) {
       this.loudMs = lvl > threshold ? this.loudMs + TICK : Math.max(0, this.loudMs - TICK / 2);
       if (barge && this.loudMs >= BARGE_MS) {
-        // Talked over Raha: stop her and record from here.
+        // Talked over Elnaz: stop her and record from here.
         this.stopPlayback();
         this.onBargeIn();
         this.setMode("listen");

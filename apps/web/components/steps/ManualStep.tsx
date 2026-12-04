@@ -124,7 +124,7 @@ export default function ManualStep({ project, update, status, running, busy, liv
             <FileText className="size-4" />
             Markdown
           </button>
-          <button onClick={() => window.open(`/projects/${project.id}/manual?print=1`, "_blank")} className={btn.ghost}>
+          <button onClick={() => window.open(`/projects/${project.id}/print?part=manual&print=1`, "_blank")} className={btn.ghost}>
             <FileType2 className="size-4" />
             PDF
           </button>

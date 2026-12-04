@@ -20,7 +20,7 @@ approves each step.
 | 7 | `catalog` *(optional)* | نگار Negar (`designer`) | 4-page A4 product catalog (text + OpenAI images), preview, PDF via print |
 | 8 | `manual` *(optional)* | شیدا Shida (`trainer`) | Support-team training manual (PRD, per-feature chapters, FAQ, troubleshooting…), Word/PDF/MD |
 | 9 | `widget` *(optional)* | پویا Pouya (`integrator`) | Paste a chat-widget `<script>`; runs on a mock product site in a sandboxed iframe |
-| 10 | `call` *(optional)* | رها Raha (`voice`) | Simulated Farsi phone call: admin talks, Raha answers out loud from the product knowledge; saved with summary + unanswered questions |
+| 10 | `call` *(optional)* | الناز Elnaz (`voice`) | Simulated Farsi phone call: admin talks, Elnaz answers out loud from the product knowledge; saved with summary + unanswered questions |
 
 Steps 1–6 are the core flow (each needs the previous one approved). Steps 7–10 are optional: each opens once the report
 exists, none depends on the others, each has a "skip" button. Progress counts only the 6 core steps.
@@ -73,7 +73,7 @@ Key files:
 - **Demo mode.** Without an AI key, every agent returns template output (`isDemo`), so the flow can be tried.
 - **Call = turn-based, not Realtime.** Each turn is one short request through Vercel (audio → `gpt-4o-transcribe` with a
   hint of product words (`speechHint`) → `gpt-4o-mini` JSON `{understood, answer, unknown, end}`). Farsi speech recognition
-  often mishears («ثبت‌نام» → «تنوع», English terms like «یوزر جرنی»), so the prompt makes Raha first infer the intended
+  often mishears («ثبت‌نام» → «تنوع», English terms like «یوزر جرنی»), so the prompt makes Elnaz first infer the intended
   question (`understood`, which is what gets saved) before answering. `buildKnowledge` starts with a contents line and
   has separate numbered sections (features, journeys, criteria, report, manual) with Persian+English headings — the model
   missed journeys when they were nested under features.
@@ -81,8 +81,11 @@ Key files:
   played in order) — ~3–5 s per turn, works from Iran, no extra server. OpenAI Realtime would need an always-on relay abroad.
   The browser never calls OpenAI. Knowledge (≤ ~68 KB) is sent each turn as the first part of the prompt (cacheable).
   Calls are stored in `project.calls` (last 20; stripped from the product list query).
-- **Widget sandbox.** The pasted script is third-party code: it runs only in an iframe with `PREVIEW_SANDBOX`
-  (no `allow-same-origin`) so it cannot read the admin's session. A shim provides in-memory storage/cookies and
+- **Widget sandbox.** The pasted script is third-party code: the preview page is loaded as a **`data:` URL**
+  (`previewUrl`), which always has its own opaque origin, so it cannot read the admin's session. `PREVIEW_SANDBOX`
+  includes `allow-same-origin` on purpose: sandbox flags pass down to the widget's own chat iframe, and without it that
+  iframe (e.g. chatbot.edus.ir) loses its storage and shows an empty white panel. Never combine `allow-same-origin`
+  with `srcDoc` (srcDoc inherits the app's origin). A shim provides in-memory storage/cookies and
   reports load/errors/widget-appeared via postMessage.
 - **Images** are compressed in the browser (JPEG ~1200 px) before being saved in the product jsonb; the product list
   endpoint strips heavy parts (source context/modules, catalog images, manual).

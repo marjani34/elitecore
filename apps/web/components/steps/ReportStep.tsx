@@ -1,12 +1,12 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, CircleCheck, CircleX, Printer, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CircleCheck, CircleX, FileStack, RefreshCw } from "lucide-react";
 import { AGENTS, AGENT_BY_STEP } from "@/lib/agents";
 import { fa, isOptionalStep, pct } from "@/lib/data";
 import { computeMetrics, type Tally } from "@/lib/metrics";
 import AgentAvatar from "../agents/AgentAvatar";
 import { btn, PriorityChip, Ring } from "../ui";
-import { AgentInvite, AgentWorking, StepFrame, type StepProps } from "./StepFrame";
+import { AgentInvite, AgentWorking, openPrint, StepFrame, type StepProps } from "./StepFrame";
 
 export default function ReportStep({ project, status, running, busy, liveLine, onRun, onGoto }: StepProps) {
   const agent = AGENT_BY_STEP.report;
@@ -47,9 +47,9 @@ export default function ReportStep({ project, status, running, busy, liveLine, o
       status={status}
       actions={
         <>
-          <button onClick={() => window.print()} className={btn.ghost}>
-            <Printer className="size-4" />
-            چاپ / PDF
+          <button onClick={() => openPrint(project.id, "all")} className={btn.ghost} title="مرحله ۱ تا ۶ در یک PDF، با جلد و فهرست">
+            <FileStack className="size-4" />
+            بسته کامل تحویل (PDF)
           </button>
           <button onClick={onRun} disabled={busy} className={btn.ghost}>
             <RefreshCw className="size-4" />

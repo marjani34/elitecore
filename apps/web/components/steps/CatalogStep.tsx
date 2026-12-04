@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, ImagePlus, LoaderCircle, Palette, PenLine, RefreshCw, Sparkles, Trash2, Upload, Wand2, X } from "lucide-react";
 import { AGENT_BY_STEP } from "@/lib/agents";
 import { api, errorText } from "@/lib/api";
-import { catalogOf, COLOR_PRESETS, saveCompany, setContentText } from "@/lib/catalog";
+import { catalogColor, catalogOf, codeColorsOf, COLOR_PRESETS, saveCompany, setContentText } from "@/lib/catalog";
 import { addActivity, catalogPrompt, CATALOG_SLOTS, fa, type Brand, type CatalogSlot, type Project } from "@/lib/data";
 import { compressImage, pickImage } from "@/lib/image";
 import CatalogPages, { Scaled, type TextPath } from "../catalog/CatalogPages";
@@ -95,7 +95,7 @@ export default function CatalogStep({ project, update, status, running, busy, li
             مخاطبان با کد QR. برای هر صفحه هم تصویر می‌سازم. اول مشخصات برند را کامل کن.
           </div>
         </div>
-        <BrandForm brand={catalog.brand} onChange={setBrand} />
+        <BrandForm brand={catalog.brand} codeColors={codeColorsOf(project)} onChange={setBrand} />
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-5">
           <p className="text-xs text-slate-400">ساخت متن حدود ۳۰ ثانیه و هر تصویر حدود ۳۰ ثانیه طول می‌کشد.</p>
           <div className="flex flex-wrap gap-2">
@@ -170,7 +170,7 @@ export default function CatalogStep({ project, update, status, running, busy, li
         <div className="mb-6 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
           <p className="text-sm font-bold text-white">مشخصات برند</p>
           <p className="mt-1 text-xs text-slate-400">تغییر رنگ، نام، لوگو و اطلاعات تماس فوراً در کاتالوگ اعمال می‌شود؛ نیازی به ساخت دوباره نیست.</p>
-          <BrandForm brand={catalog.brand} onChange={setBrand} compact />
+          <BrandForm brand={catalog.brand} codeColors={codeColorsOf(project)} onChange={setBrand} compact />
         </div>
       )}
 
@@ -178,6 +178,7 @@ export default function CatalogStep({ project, update, status, running, busy, li
         {(width) => (
           <CatalogPages
             catalog={catalog}
+            color={catalogColor(project, catalog)}
             editing={editing}
             onText={onText}
             busySlots={busySlots}
@@ -292,7 +293,28 @@ function LogoPicker({ label, value, onChange }: { label: string; value?: string;
   );
 }
 
-function BrandForm({ brand, onChange, compact }: { brand: Brand; onChange: (patch: Partial<Brand>) => void; compact?: boolean }) {
+function BrandForm({
+  brand,
+  codeColors,
+  onChange,
+  compact,
+}: {
+  brand: Brand;
+  codeColors: string[];
+  onChange: (patch: Partial<Brand>) => void;
+  compact?: boolean;
+}) {
+  const swatch = (hex: string, title: string) => (
+    <button
+      key={hex}
+      type="button"
+      title={title}
+      onClick={() => onChange({ color: hex })}
+      className="size-8 rounded-full ring-offset-2 ring-offset-[#0d1328] transition"
+      style={{ background: hex, boxShadow: brand.color === hex ? `0 0 0 2px #0d1328, 0 0 0 4px ${hex}` : undefined }}
+    />
+  );
+  const presets = COLOR_PRESETS.filter((c) => !codeColors.includes(c.hex));
   return (
     <div className="mt-5 space-y-6">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -307,19 +329,34 @@ function BrandForm({ brand, onChange, compact }: { brand: Brand; onChange: (patc
         </Field>
         <div>
           <span className="mb-1.5 block text-xs font-semibold text-slate-300">رنگ برند</span>
-          <div className="flex flex-wrap items-center gap-2">
-            {COLOR_PRESETS.map((c) => (
+          {codeColors.length > 0 && (
+            <div className="mb-2.5 flex flex-wrap items-center gap-2 rounded-xl bg-white/[0.04] p-2 ring-1 ring-white/10">
+              <span className="text-[11px] font-semibold text-slate-400">رنگ‌های کد محصول</span>
               <button
-                key={c.hex}
                 type="button"
-                title={c.name}
-                onClick={() => onChange({ color: c.hex })}
-                className="size-8 rounded-full ring-offset-2 ring-offset-[#0d1328] transition"
-                style={{ background: c.hex, boxShadow: brand.color === c.hex ? `0 0 0 2px #0d1328, 0 0 0 4px ${c.hex}` : undefined }}
-              />
-            ))}
-            <input type="color" value={brand.color || "#6d4fc2"} onChange={(e) => onChange({ color: e.target.value })} className="size-8 cursor-pointer rounded-full border-0 bg-transparent" title="رنگ دلخواه" />
-            {!brand.color && <span className="text-[11px] text-slate-500">خالی = انتخاب با نگار</span>}
+                onClick={() => onChange({ color: "" })}
+                title="همیشه رنگ اصلی کد محصول"
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  brand.color ? "bg-white/[0.06] text-slate-300 hover:bg-white/10" : "bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-300/40"
+                }`}
+              >
+                خودکار
+              </button>
+              {codeColors.map((hex, i) => swatch(hex, i === 0 ? `رنگ اصلی کد (${hex})` : hex))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {presets.map((c) => swatch(c.hex, c.name))}
+            <input
+              type="color"
+              value={brand.color || codeColors[0] || "#2563c9"}
+              onChange={(e) => onChange({ color: e.target.value })}
+              className="size-8 cursor-pointer rounded-full border-0 bg-transparent"
+              title="رنگ دلخواه"
+            />
+            {!brand.color && (
+              <span className="text-[11px] text-slate-500">{codeColors.length ? "خالی = رنگ اصلی کد محصول" : "خالی = انتخاب با نگار"}</span>
+            )}
           </div>
         </div>
       </div>

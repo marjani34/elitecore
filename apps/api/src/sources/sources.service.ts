@@ -79,7 +79,7 @@ export class SourcesService {
     private readonly llm: LlmService,
   ) {}
 
-  async prepare(body: AnalyzeBody): Promise<{ repo?: RepoInfo; repoContext: string; doc: PreparedDoc | null; demo: boolean }> {
+  async prepare(body: AnalyzeBody): Promise<{ repo?: RepoInfo; repoContext: string; styleText: string; doc: PreparedDoc | null; demo: boolean }> {
     const gitUrl = str(body?.gitUrl, 500);
     const markdown = typeof body?.markdown === 'string' ? body.markdown.slice(0, MAX_MARKDOWN) : '';
     const name = str(body?.markdownName, 200) || 'document.md';
@@ -89,10 +89,12 @@ export class SourcesService {
 
     let repo: RepoInfo | undefined;
     let repoContext = '';
+    let styleText = ''; // theme / CSS files: the browser reads the brand colours from them
     if (gitUrl) {
       const r = await this.github.read(gitUrl);
       repo = r.repo;
       repoContext = r.context;
+      styleText = r.styleText;
     }
 
     let doc: PreparedDoc | null = null;
@@ -124,7 +126,7 @@ export class SourcesService {
       }
     }
 
-    return { repo, repoContext, doc, demo: this.llm.isDemo };
+    return { repo, repoContext, styleText, doc, demo: this.llm.isDemo };
   }
 
   /** One part of a large document → per-module summaries. */

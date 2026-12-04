@@ -142,10 +142,45 @@ export class LlmService {
     }
   }
 
-  /** Image model: AI_IMAGE_MODEL (default gpt-image-1-mini; falls back to dall-e-3 when the account can't use it). */
-  private get imageModels(): string[] {
-    const first = this.first('AI_IMAGE_MODEL') ?? 'gpt-image-1-mini';
-    return [...new Set([first, 'dall-e-3'])];
+  /** Image models this key can use, read once from /models (OpenAI retires image models; the list keeps us current). */
+  private discoveredImageModels?: Promise<string[]>;
+  /** The image model that last worked: tried first next time, so retired models cost one failed request only once. */
+  private workingImageModel?: string;
+
+  private discoverImageModels(): Promise<string[]> {
+    this.discoveredImageModels ??= (async () => {
+      try {
+        const res = await fetch(`${this.baseUrl}/models`, {
+          headers: { Authorization: `Bearer ${this.apiKey}` },
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) return [];
+        const data = (await res.json()) as { data?: { id?: string }[] };
+        const version = (id: string) => Number(/^gpt-image-(\d+(?:\.\d+)?)/.exec(id)?.[1] ?? 0);
+        return (data.data ?? [])
+          .map((m) => String(m.id ?? ''))
+          .filter((id) => /^gpt-image-/.test(id) && !/\d{4}-\d{2}-\d{2}$/.test(id)) // skip dated snapshots
+          .sort((a, b) => version(b) - version(a));
+      } catch {
+        return [];
+      }
+    })();
+    return this.discoveredImageModels;
+  }
+
+  /**
+   * Image models to try, in order: AI_IMAGE_MODEL, the last one that worked, gpt-image-2, then whatever gpt-image
+   * models the key offers (newest first), then older names for gateways/accounts that still have them.
+   */
+  private async imageModels(): Promise<string[]> {
+    const listed = await this.discoverImageModels();
+    return [
+      ...new Set(
+        [this.first('AI_IMAGE_MODEL'), this.workingImageModel, 'gpt-image-2', ...listed, 'gpt-image-1-mini', 'gpt-image-1', 'dall-e-3'].filter(
+          (m): m is string => !!m,
+        ),
+      ),
+    ];
   }
 
   /**
@@ -153,7 +188,7 @@ export class LlmService {
    * Returns null when no image model is usable with this key, so the caller can fall back to an illustration.
    */
   async image(prompt: string): Promise<{ dataUrl: string; model: string } | null> {
-    for (const model of this.imageModels) {
+    for (const model of await this.imageModels()) {
       const gpt = model.startsWith('gpt-image');
       const body = gpt
         ? { model, prompt, n: 1, size: '1536x1024', quality: this.first('AI_IMAGE_QUALITY') ?? 'medium', output_format: 'jpeg', output_compression: 80 }
@@ -175,6 +210,7 @@ export class LlmService {
         const data = (await res.json()) as { data?: { b64_json?: string }[] };
         const b64 = data.data?.[0]?.b64_json;
         if (!b64) throw new BadGatewayException('سرویس تصویر پاسخ خالی داد.');
+        this.workingImageModel = model;
         return { dataUrl: `data:image/${gpt ? 'jpeg' : 'png'};base64,${b64}`, model };
       }
       const text = await res.text();

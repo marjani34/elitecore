@@ -61,25 +61,26 @@ export class GithubService {
     return (await res.json()) as T;
   }
 
-  private async raw(owner: string, repo: string, ref: string, path: string): Promise<string> {
+  private async raw(owner: string, repo: string, ref: string, path: string, max = MAX_FILE): Promise<string> {
     try {
       const res = await fetch(
         `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(ref)}/${path.split('/').map(encodeURIComponent).join('/')}`,
         { headers: this.headers(), signal: AbortSignal.timeout(15_000) },
       );
       if (!res.ok) return '';
-      return (await res.text()).slice(0, MAX_FILE);
+      return (await res.text()).slice(0, max);
     } catch {
       return '';
     }
   }
 
-  async read(url: string): Promise<{ repo: RepoInfo; context: string }> {
+  async read(url: string): Promise<{ repo: RepoInfo; context: string; styleText: string }> {
     const parsed = parseGithubUrl(url);
     if (!parsed) {
       return {
         repo: { provider: 'other', url, languages: [], fileCount: 0, keyFiles: [] },
         context: `# REPOSITORY\nURL: ${url}\n(Only GitHub repositories can be read automatically. Rely on the markdown document.)`,
+        styleText: '',
       };
     }
 
@@ -105,7 +106,16 @@ export class GithubService {
       .map((t) => t.path);
 
     const keyFiles = pickKeyFiles(files);
-    const contents = await Promise.all(keyFiles.map((p) => this.raw(owner, repo, ref, p)));
+    const styleFiles = pickStyleFiles(files).filter((p) => !keyFiles.includes(p));
+    const [contents, styles] = await Promise.all([
+      Promise.all(keyFiles.map((p) => this.raw(owner, repo, ref, p))),
+      Promise.all(styleFiles.map((p) => this.raw(owner, repo, ref, p, 60_000))),
+    ]);
+    // Theme / CSS / markup files, only for finding the brand colours (not part of the agents' context).
+    const styleText = [...keyFiles.map((p, i) => (/manifest|\.html$/i.test(p) ? contents[i] : '')), ...styles]
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, 400_000);
 
     const langNames = Object.keys(languages);
     const context = [
@@ -136,6 +146,7 @@ export class GithubService {
         keyFiles: keyFiles.filter((_, i) => contents[i]),
       },
       context,
+      styleText,
     };
   }
 }
@@ -159,4 +170,30 @@ function pickKeyFiles(files: string[]): string[] {
     .slice(0, 4)
     .forEach(add);
   return picked.slice(0, 14);
+}
+
+/**
+ * Files that show the product's colours: theme / Tailwind config, global CSS, web manifest, index.html,
+ * Android/Flutter colour files, and a few main UI components (for Tailwind classes like bg-blue-600).
+ */
+function pickStyleFiles(files: string[]): string[] {
+  const picked: string[] = [];
+  const add = (p?: string) => p && !picked.includes(p) && picked.push(p);
+  const depth = (p: string) => p.split('/').length;
+  const byDepth = (re: RegExp, n: number) =>
+    files
+      .filter((f) => re.test(f))
+      .sort((a, b) => depth(a) - depth(b))
+      .slice(0, n)
+      .forEach(add);
+
+  byDepth(/(^|\/)tailwind\.config\.(js|cjs|mjs|ts)$/, 2);
+  byDepth(/(^|\/)(globals?|index|app|main|styles?|theme|variables|_variables|colors?|tokens)\.(css|scss|sass|less)$/i, 4);
+  byDepth(/(^|\/)(theme|colors?|palette|tokens|brand)\.(ts|tsx|js|json|dart)$/i, 3);
+  byDepth(/(^|\/)(manifest\.json|site\.webmanifest|manifest\.webmanifest)$/, 1);
+  byDepth(/(^|\/)index\.html$/, 1);
+  byDepth(/res\/values\/colors\.xml$/, 1);
+  // Main UI components: layout, header/nav, hero/home, buttons.
+  byDepth(/(^|\/)(layout|header|navbar|nav|hero|home|landing|button|page|app)\.(tsx|jsx|vue|svelte)$/i, 6);
+  return picked.slice(0, 16);
 }

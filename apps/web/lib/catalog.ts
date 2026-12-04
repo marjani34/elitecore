@@ -1,5 +1,6 @@
 "use client";
 
+import { findBrandColors } from "./brand-colors";
 import type { Brand, Catalog, CatalogContent, Project } from "./data";
 
 /** Company details (footer of every page) are the same for every product, so they are remembered in this browser. */
@@ -56,6 +57,23 @@ export function defaultBrand(p: Project): Brand {
 }
 
 export const catalogOf = (p: Project): Catalog => p.catalog ?? { brand: defaultBrand(p), images: {} };
+
+/**
+ * Brand colours of the product's code (main first). Saved during analysis; products analysed before that are scanned
+ * from the code that is still stored (compacted code has lost its CSS classes, so this may find less).
+ */
+const colorCache = new WeakMap<object, string[]>();
+export function codeColorsOf(p: Project): string[] {
+  if (p.source.colors) return p.source.colors;
+  const cached = colorCache.get(p.source);
+  if (cached) return cached;
+  const found = findBrandColors([p.source.context, p.source.markdown, ...(p.source.modules ?? []).map((m) => m.compact)]).map((c) => c.hex);
+  colorCache.set(p.source, found);
+  return found;
+}
+
+/** The colour the catalog uses: the admin's choice, else the code's main colour, else whatever Negar picked. */
+export const catalogColor = (p: Project, c: Catalog = catalogOf(p)) => c.brand.color || codeColorsOf(p)[0] || c.content?.themeColor || "";
 
 /** Immutable set of one text field inside the catalog content (used by inline editing). */
 export function setContentText(c: CatalogContent, path: (string | number)[], value: string): CatalogContent {

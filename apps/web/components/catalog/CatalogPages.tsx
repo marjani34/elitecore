@@ -138,13 +138,15 @@ export interface CatalogPagesProps {
   busySlots?: CatalogSlot[];
   /** Wraps each page (the preview scales each one down). */
   wrap?: (page: React.ReactNode, index: number) => React.ReactNode;
+  /** Colour to use (see catalogColor: the admin's choice, else the code's main colour, else Negar's pick). */
+  color?: string;
 }
 
-export default function CatalogPages({ catalog, editing = false, onText, imageTools, busySlots = [], wrap = (x) => x }: CatalogPagesProps) {
+export default function CatalogPages({ catalog, editing = false, onText, imageTools, busySlots = [], wrap = (x) => x, color }: CatalogPagesProps) {
   const c = catalog.content;
   if (!c) return null;
   const brand = catalog.brand;
-  const t = themeOf(brand.color || c.themeColor);
+  const t = themeOf(color || brand.color || c.themeColor);
   const pic = (slot: CatalogSlot) => (
     <Picture slot={slot} src={catalog.images[slot]} t={t} tools={imageTools?.(slot)} busy={busySlots.includes(slot)} />
   );

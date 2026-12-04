@@ -12,7 +12,7 @@ import { COMPACTION_NOTE, findModules, mapLimit, splitModules, stripAgentBoilerp
 const STEP_CONTEXT = 60_000;
 const REVIEW_CODE = 40_000;
 const SMALL_MARKDOWN = 50_000;
-/** Product knowledge Elnaz gets on every call turn (kept as a stable prefix so the provider can cache it). */
+/** Product knowledge Sahar gets on every call turn (kept as a stable prefix so the provider can cache it). */
 const CALL_KNOWLEDGE = 70_000;
 
 type Body = Record<string, unknown>;
@@ -205,6 +205,7 @@ export class AgentsService {
         website: str(brand.website, 120),
         color: hex(brand.color),
         notes: str(brand.notes, 1000),
+        codeColors: strList(b.codeColors, 5, 9).map(hex).filter(Boolean),
       },
       analysis: { productName: analysis.productName, summary: analysis.summary, modules: analysis.modules },
       features,
@@ -223,13 +224,13 @@ export class AgentsService {
   }
 
   /**
-   * Step 10 – Elnaz: one turn of the call. Takes the user's recorded audio (base64) or typed text,
+   * Step 10 – Sahar: one turn of the call. Takes the user's recorded audio (base64) or typed text,
    * transcribes it (Farsi) and answers from the product knowledge the client sends.
    */
   async callTurn(b: Body) {
     const knowledge = clip(b.knowledge, CALL_KNOWLEDGE);
     const history = list(b.history, 40)
-      .map((t) => ({ role: t.role === 'agent' ? 'Elnaz' : 'User', text: str(t.text, 1200) }))
+      .map((t) => ({ role: t.role === 'agent' ? 'Sahar' : 'User', text: str(t.text, 1200) }))
       .filter((t) => t.text)
       .slice(-16);
 
@@ -269,7 +270,7 @@ export class AgentsService {
     return this.llm.speech(text, voice);
   }
 
-  /** Step 10 – after hanging up: a short summary and the questions Elnaz could not answer. */
+  /** Step 10 – after hanging up: a short summary and the questions Sahar could not answer. */
   async callSummary(b: Body) {
     const turns = list(b.turns, 200)
       .map((t) => ({ role: t.role === 'agent' ? 'agent' : 'user', text: str(t.text, 1200), unknown: t.unknown === true }))

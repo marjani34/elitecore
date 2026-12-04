@@ -6,7 +6,8 @@ import { ArrowLeft, ArrowRight, Check, CircleAlert, FlaskConical, LoaderCircle }
 import { AGENT_BY_KEY, AGENT_BY_STEP, agentStatus } from "@/lib/agents";
 import { api, errorText, type ModuleSummary } from "@/lib/api";
 import { findModules, moduleCode, runParallel } from "@/lib/evidence";
-import { catalogOf } from "@/lib/catalog";
+import { catalogOf, codeColorsOf } from "@/lib/catalog";
+import { findBrandColors } from "@/lib/brand-colors";
 import { overviewRequest, writeChapter } from "@/lib/manual-run";
 import { compressImage } from "@/lib/image";
 import {
@@ -85,7 +86,7 @@ const TASKS: Record<AgentKey, (p: Project, progress: Progress, patch: Patch) => 
     return { summary: `اسکریپت ربات از ${parsed.host} را روی سایت آزمایشی اجرا کردم.`, apply: (x) => x };
   },
   voice: async (p) => {
-    // Step 10 – after a call: summary and the questions Elnaz could not answer.
+    // Step 10 – after a call: summary and the questions Sahar could not answer.
     const call = [...(p.calls ?? [])].reverse().find((c) => !c.summary);
     if (!call) return { summary: "همه تماس‌ها خلاصه دارند.", apply: (x) => x };
     const r = await api.callSummary({
@@ -133,6 +134,8 @@ const TASKS: Record<AgentKey, (p: Project, progress: Progress, patch: Patch) => 
     });
 
     const big = doc && !doc.small ? doc : null;
+    // Brand colours, read from the full original text (the compacted code no longer has CSS classes).
+    const colors = findBrandColors([p.source.markdown, prep.styleText, prep.repoContext]).map((c) => c.hex);
     return {
       demo: r.demo,
       summary:
@@ -149,6 +152,7 @@ const TASKS: Record<AgentKey, (p: Project, progress: Progress, patch: Patch) => 
         source: {
           ...x.source,
           context: r.context,
+          colors,
           repo: prep.repo,
           analyzedAt: Date.now(),
           modules: big ? big.modules : undefined,
@@ -321,7 +325,9 @@ async function designerTask(p: Project, progress: Progress, patch: Patch): Promi
   progress("در حال نوشتن متن کاتالوگ…");
   const r = await api.catalog({
     analysis: p.analysis,
-    brand: { name: brand.name, latinName: brand.latinName, website: brand.website, color: brand.color, notes: brand.notes },
+    // No colour chosen → the main colour of the product's own code (Negar only picks one when the code has none).
+    brand: { name: brand.name, latinName: brand.latinName, website: brand.website, color: brand.color || codeColorsOf(p)[0] || "", notes: brand.notes },
+    codeColors: codeColorsOf(p),
     features: m.perFeature.map((row) => ({
       title: row.feature.title,
       description: row.feature.description,
@@ -338,7 +344,8 @@ async function designerTask(p: Project, progress: Progress, patch: Patch): Promi
     const c = catalogOf(x);
     return {
       ...x,
-      catalog: { ...c, brand: { ...c.brand, color: c.brand.color || content.themeColor }, content, images: {}, imageNote: undefined, generatedAt: Date.now() },
+      // brand.color stays the admin's own choice (empty = follow the code's colour), so a guess is never frozen in.
+      catalog: { ...c, content, images: {}, imageNote: undefined, generatedAt: Date.now() },
     };
   });
 

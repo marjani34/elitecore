@@ -38,6 +38,7 @@ import {
 import AgentAvatar from "../agents/AgentAvatar";
 import { btn } from "../ui";
 import { StepFrame, type StepProps } from "./StepFrame";
+import { codeColorsOf } from "@/lib/catalog";
 
 const EXAMPLE = `<script src="https://example.com/widget" defer position="right" bot="…" theme="#f6339a" message="سلام! چطور می‌توانم کمکتان کنم؟"></script>`;
 
@@ -189,7 +190,7 @@ function Preview({
     return {
       name,
       website: brand?.website ?? "",
-      color: brand?.color || project.catalog?.content?.themeColor || getAttr(liveParsed, "theme") || "#6d4fc2",
+      color: brand?.color || codeColorsOf(project)[0] || project.catalog?.content?.themeColor || getAttr(liveParsed, "theme") || "#6d4fc2",
       headline: project.catalog?.content?.cover.headline || summary.split(/[.!؟?]/)[0] || name,
       summary: summary.length > 230 ? `${summary.slice(0, 230)}…` : summary,
       features: confirmedFeatures(project).map((f) => ({ title: f.title, description: f.description })),

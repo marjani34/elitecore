@@ -7,6 +7,7 @@ import { api, errorText } from "@/lib/api";
 import type { Project } from "@/lib/data";
 import AuthGuard, { FullLoader } from "@/components/AuthGuard";
 import CatalogPages, { PAGE_H, PAGE_W } from "@/components/catalog/CatalogPages";
+import { catalogColor } from "@/lib/catalog";
 
 /**
  * Print view of the catalog: the four pages at real A4 size.
@@ -80,7 +81,7 @@ function PrintView({ id }: { id: string }) {
           دانلود PDF
         </button>
       </div>
-      <CatalogPages catalog={catalog} />
+      <CatalogPages catalog={catalog} color={catalogColor(project, catalog)} />
     </div>
   );
 }

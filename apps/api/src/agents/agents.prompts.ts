@@ -112,11 +112,11 @@ Layout (fixed design, your text must FIT — respect the word limits strictly):
 
 Pictures: for EACH page write "image": an ENGLISH prompt for an image generator (40-80 words). Photorealistic, premium product-catalog photography, soft natural light, shallow depth of field.
 Show the product in use: a tablet, laptop or phone with a clean, simple, abstract UI made of soft shapes/cards in the brand colour (NO readable text, NO letters, NO logos, NO watermarks), placed in a realistic setting that fits the product and its users.
-Use the brand colour (given as hex) as the dominant accent in objects and decor. If people appear, they are Iranian (women wear a modest hijab), natural and friendly. Vary the scene on every page (cover = hero still-life, inner pages = use situations, closing = the users/audience).
+Use the brand colour (given as hex) as the dominant accent in objects and decor; brand.codeColors (if any) are the product's other UI colours and may appear as secondary accents. If people appear, they are Iranian (women wear a modest hijab), natural and friendly. Vary the scene on every page (cover = hero still-life, inner pages = use situations, closing = the users/audience).
 
 Return:
 {
-  "themeColor": string,   // if brand.color is empty, suggest a hex colour that fits the product (e.g. "#6d4fc2"); otherwise repeat brand.color
+  "themeColor": string,   // brand.color if given; else brand.codeColors[0] (the colour of the product's own UI); only if both are empty, choose a hex colour that suits THIS product's field and audience (do not default to purple/violet)
   "cover":   { "eyebrow": string, "headline": string, "intro": string, "cards": Card[3], "image": string },
   "pages":   [ Page, Page ],   // Page = { "label": string, "headline": string, "intro": string, "highlight": {title,text} | null, "steps": string[] | null, "cards": Card[], "image": string }
   "closing": { "label": string, "headline": string, "intro": string, "cards": Card[], "cta": { "title": string }, "image": string }

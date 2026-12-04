@@ -131,7 +131,7 @@ export const api = {
 
   /* Step 1 in short requests: prepare → summarize (per part) → finalize */
   prepare: (b: { gitUrl: string; markdown: string; markdownName: string }) =>
-    request<{ repo?: RepoInfo; repoContext: string; doc: PreparedDoc | null } & Demo>("/sources/prepare", b),
+    request<{ repo?: RepoInfo; repoContext: string; styleText?: string; doc: PreparedDoc | null } & Demo>("/sources/prepare", b),
   summarize: (chunk: string) => request<{ modules: ModuleSummary[] }>("/sources/summarize", { chunk }),
   finalize: (b: {
     repo?: RepoInfo;
@@ -169,6 +169,8 @@ export const api = {
   catalog: (b: {
     analysis?: Analysis;
     brand: { name: string; latinName: string; website: string; color: string; notes: string };
+    /** Brand colours found in the product's code, main first. */
+    codeColors?: string[];
     features: { title: string; description: string; priority: Priority; passed: number; total: number }[];
     journeys: { feature: string; title: string; steps: string[] }[];
   }) => request<{ catalog: CatalogContent } & Demo>("/agents/catalog", b),

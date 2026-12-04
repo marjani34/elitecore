@@ -20,7 +20,7 @@ approves each step.
 | 7 | `catalog` *(optional)* | نگار Negar (`designer`) | 4-page A4 product catalog (text + OpenAI images), preview, PDF via print |
 | 8 | `manual` *(optional)* | شیدا Shida (`trainer`) | Support-team training manual (PRD, per-feature chapters, FAQ, troubleshooting…), Word/PDF/MD |
 | 9 | `widget` *(optional)* | پویا Pouya (`integrator`) | Paste a chat-widget `<script>`; runs on a mock product site in a sandboxed iframe |
-| 10 | `call` *(optional)* | الناز Elnaz (`voice`) | Simulated Farsi phone call: admin talks, Elnaz answers out loud from the product knowledge; saved with summary + unanswered questions |
+| 10 | `call` *(optional)* | سحر Sahar (`voice`) | Simulated Farsi phone call: admin talks, Sahar answers out loud from the product knowledge; saved with summary + unanswered questions |
 
 Steps 1–6 are the core flow (each needs the previous one approved). Steps 7–10 are optional: each opens once the report
 exists, none depends on the others, each has a "skip" button. Progress counts only the 6 core steps.
@@ -73,7 +73,7 @@ Key files:
 - **Demo mode.** Without an AI key, every agent returns template output (`isDemo`), so the flow can be tried.
 - **Call = turn-based, not Realtime.** Each turn is one short request through Vercel (audio → `gpt-4o-transcribe` with a
   hint of product words (`speechHint`) → `gpt-4o-mini` JSON `{understood, answer, unknown, end}`). Farsi speech recognition
-  often mishears («ثبت‌نام» → «تنوع», English terms like «یوزر جرنی»), so the prompt makes Elnaz first infer the intended
+  often mishears («ثبت‌نام» → «تنوع», English terms like «یوزر جرنی»), so the prompt makes Sahar first infer the intended
   question (`understood`, which is what gets saved) before answering. `buildKnowledge` starts with a contents line and
   has separate numbered sections (features, journeys, criteria, report, manual) with Persian+English headings — the model
   missed journeys when they were nested under features.
@@ -100,7 +100,13 @@ Key files:
 - **dargahee.ai** (Iranian OpenAI-compatible gateway, model `rastai/glm`) works from Iran (localhost) but **drops
   connections from Vercel** (`UND_ERR_SOCKET other side closed`). Production uses OpenAI (`gpt-4o-mini`).
   Locally the user may still use dargahee (text works; it has no image API).
-- Images: `AI_IMAGE_MODEL` default `gpt-image-1-mini`, auto-fallback to `dall-e-3`.
+- Images: `AI_IMAGE_MODEL` default `gpt-image-2`; `image()` then tries the gpt-image models listed by `/models` (newest
+  first) and remembers the one that worked. `gpt-image-1-mini` and `dall-e-3` were retired (Dec 2026), which silently left
+  catalogs without pictures.
+- Brand colours: `lib/brand-colors.ts` (`findBrandColors`) scans the FULL source during analysis (raw Markdown + GitHub
+  style files from `pickStyleFiles`, returned by `/sources/prepare` as `styleText`) and saves `source.colors`; compacted
+  code has lost its CSS classes. `codeColorsOf` falls back to scanning stored code for older products. Catalog colour =
+  `catalogColor`: admin choice → code's main colour → Negar's pick. Never write Negar's guess back into `brand.color`.
 
 ## Environment
 

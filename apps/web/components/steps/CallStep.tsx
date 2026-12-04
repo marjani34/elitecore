@@ -30,8 +30,8 @@ const PHASE_TEXT: Record<Phase, string> = {
   connecting: "در حال برقراری تماس…",
   listening: "گوش می‌دهم… صحبت کنید",
   hearing: "دارم می‌شنوم…",
-  thinking: "الناز دارد فکر می‌کند…",
-  speaking: "الناز در حال صحبت است",
+  thinking: "سحر دارد فکر می‌کند…",
+  speaking: "سحر در حال صحبت است",
 };
 
 /** Keep only the newest calls with the product. */
@@ -43,7 +43,7 @@ export default function CallStep(props: StepProps) {
   const calls = project.calls ?? [];
   const [inCall, setInCall] = useState(false);
 
-  // After hanging up, Elnaz writes the summary of the newest call (once per call).
+  // After hanging up, Sahar writes the summary of the newest call (once per call).
   const tried = useRef(new Set<string>());
   const last = calls[calls.length - 1];
   useEffect(() => {
@@ -124,7 +124,7 @@ function Lobby({
       </div>
 
       <div className="mt-5">
-        <p className="mb-2 text-xs font-semibold text-slate-400">چیزهایی که الناز می‌داند</p>
+        <p className="mb-2 text-xs font-semibold text-slate-400">چیزهایی که سحر می‌داند</p>
         <div className="flex flex-wrap gap-2">
           {knows.map((k) => (
             <span
@@ -138,7 +138,7 @@ function Lobby({
         {!project.manual && onGoto && (
           <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-amber-200/90">
             <Sparkles className="size-3.5" />
-            اگر راهنمای پشتیبانی را بسازی، الناز جواب‌های دقیق‌تری (مسیر صفحه‌ها، قوانین، عیب‌یابی) می‌دهد.
+            اگر راهنمای پشتیبانی را بسازی، سحر جواب‌های دقیق‌تری (مسیر صفحه‌ها، قوانین، عیب‌یابی) می‌دهد.
             <button onClick={() => onGoto("manual")} className="underline underline-offset-4 hover:text-amber-100">
               رفتن به راهنمای پشتیبانی
             </button>
@@ -147,9 +147,9 @@ function Lobby({
       </div>
 
       <div className="mt-6 grid gap-3 text-xs text-slate-400 sm:grid-cols-3">
-        <Tip icon={Headphones} text="هدفون بزن تا صدای الناز دوباره وارد میکروفون نشود." />
-        <Tip icon={Mic} text="حرفت که تمام شد کمی مکث کن؛ الناز خودش متوجه می‌شود." />
-        <Tip icon={Hand} text="وسط حرف الناز می‌توانی حرف بزنی؛ ساکت می‌شود و گوش می‌دهد." />
+        <Tip icon={Headphones} text="هدفون بزن تا صدای سحر دوباره وارد میکروفون نشود." />
+        <Tip icon={Mic} text="حرفت که تمام شد کمی مکث کن؛ سحر خودش متوجه می‌شود." />
+        <Tip icon={Hand} text="وسط حرف سحر می‌توانی حرف بزنی؛ ساکت می‌شود و گوش می‌دهد." />
       </div>
 
       <div className="mt-8 flex flex-col items-center gap-3">
@@ -243,7 +243,7 @@ function CallCard({
       ) : summarizing ? (
         <p className="mt-3 flex items-center gap-2 text-sm text-slate-400">
           <LoaderCircle className="size-4 animate-spin" />
-          الناز دارد خلاصه تماس را می‌نویسد…
+          سحر دارد خلاصه تماس را می‌نویسد…
         </p>
       ) : (
         <p className="mt-3 flex items-center gap-2 text-sm text-slate-500">
@@ -261,7 +261,7 @@ function CallCard({
         <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] p-3">
           <p className="flex items-center gap-2 text-xs font-bold text-amber-200">
             <HelpCircle className="size-4" />
-            سؤال‌هایی که الناز جوابشان را نداشت ({fa(unanswered.length)}) — این‌ها جاهای خالی مستندات یا محصول‌اند
+            سؤال‌هایی که سحر جوابشان را نداشت ({fa(unanswered.length)}) — این‌ها جاهای خالی مستندات یا محصول‌اند
           </p>
           <ul className="mt-2 space-y-1 text-sm text-amber-50/90">
             {unanswered.map((q, i) => (
@@ -359,7 +359,7 @@ function LiveCall({ project, onEnd }: { project: Project; onEnd: (call: CallReco
         if (id !== speakId.current || ended.current) return ctrl.abort();
         if (!buf) {
           voiceOut.current = false;
-          setNotice("سرویس هوش مصنوعی فعلی صدا نمی‌سازد؛ جواب‌های الناز فقط به صورت متن نمایش داده می‌شوند.");
+          setNotice("سرویس هوش مصنوعی فعلی صدا نمی‌سازد؛ جواب‌های سحر فقط به صورت متن نمایش داده می‌شوند.");
           break;
         }
         await a.play(buf).catch(() => undefined);
@@ -372,7 +372,7 @@ function LiveCall({ project, onEnd }: { project: Project; onEnd: (call: CallReco
     listen();
   };
 
-  /** One turn: the recorded question → Elnaz's answer → speech. */
+  /** One turn: the recorded question → Sahar's answer → speech. */
   const ask = async (input: { audio: Blob; mime: string }) => {
     if (ended.current) return;
     speakId.current++;
@@ -592,7 +592,7 @@ function LiveCall({ project, onEnd }: { project: Project; onEnd: (call: CallReco
           >
             <PhoneOff className="size-7" />
           </button>
-          <RoundButton onClick={() => audio.current?.forceListen()} disabled={!voiceIn || !talking} label="حرف الناز را قطع کن و صحبت کن">
+          <RoundButton onClick={() => audio.current?.forceListen()} disabled={!voiceIn || !talking} label="حرف سحر را قطع کن و صحبت کن">
             <Hand className="size-5" />
           </RoundButton>
         </div>
@@ -600,7 +600,7 @@ function LiveCall({ project, onEnd }: { project: Project; onEnd: (call: CallReco
         {voiceIn && (
           <label className="mt-5 flex cursor-pointer items-center gap-2 text-xs text-slate-400">
             <input type="checkbox" checked={barge} onChange={toggleBarge} className="accent-rose-400" />
-            با حرف زدن من، الناز ساکت شود
+            با حرف زدن من، سحر ساکت شود
           </label>
         )}
       </div>

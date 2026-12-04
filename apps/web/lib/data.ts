@@ -187,11 +187,11 @@ export interface CallTurn {
   role: "user" | "agent";
   text: string;
   at: number;
-  /** Agent turns: Elnaz had no information for this question. */
+  /** Agent turns: Sahar had no information for this question. */
   unknown?: boolean;
   /** User turns: typed instead of spoken. */
   typed?: boolean;
-  /** User turns: the raw speech-recognition text, when Elnaz understood it differently (text = what she understood). */
+  /** User turns: the raw speech-recognition text, when Sahar understood it differently (text = what she understood). */
   heard?: string;
 }
 
@@ -202,7 +202,7 @@ export interface CallRecord {
   turns: CallTurn[];
   summary?: string;
   unanswered?: string[];
-  /** Summary could not be written (Elnaz retries when the step is opened again). */
+  /** Summary could not be written (Sahar retries when the step is opened again). */
   summaryFailed?: boolean;
 }
 
@@ -233,6 +233,8 @@ export interface Source {
   markdownChars?: number;
   modules?: DocModule[];
   context?: string;
+  /** Brand colours found in the code during analysis (main first), see lib/brand-colors.ts. */
+  colors?: string[];
   repo?: RepoInfo;
   analyzedAt?: number;
 }
@@ -252,7 +254,7 @@ export interface Project {
   manual?: Manual;
   /** Step 9: the chat-widget embed snippet being previewed. */
   widget?: { snippet: string; updatedAt: number };
-  /** Step 10: simulated voice calls with Elnaz (newest last). */
+  /** Step 10: simulated voice calls with Sahar (newest last). */
   calls?: CallRecord[];
   activity: Activity[];
   demo?: boolean;
@@ -288,7 +290,7 @@ export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "catalog", title: "کاتالوگ محصول", short: "ساخت کاتالوگ چهارصفحه‌ای محصول برای مشتری؛ پیش‌نمایش و دانلود PDF" },
   { key: "manual", title: "راهنمای پشتیبانی", short: "سند جامع آموزش تیم پشتیبانی: معرفی محصول، ویژگی‌ها، سفرها، پرسش‌های متداول و عیب‌یابی" },
   { key: "widget", title: "پیش‌نمایش ربات گفت‌وگو", short: "اسکریپت ویجت ربات را وارد کن و ببین روی سایت محصول چطور کار می‌کند" },
-  { key: "call", title: "تماس آزمایشی", short: "به الناز زنگ بزن و به فارسی، با صدا، هر سؤالی درباره محصول داری بپرس" },
+  { key: "call", title: "تماس آزمایشی", short: "به سحر زنگ بزن و به فارسی، با صدا، هر سؤالی درباره محصول داری بپرس" },
 ];
 export const STEP_ORDER = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_ORDER.indexOf(k);

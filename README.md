@@ -34,7 +34,7 @@ Without a key the agents run in **demo mode**: Kaveh still reads the real GitHub
 and the other agents produce template output, so the whole flow can be tried.
 
 Step 7 (Negar, the catalog designer) writes a 4-page A4 product catalog and makes one picture per page with
-the OpenAI image API (`AI_IMAGE_MODEL`, default `gpt-image-1-mini`, falling back to `dall-e-3`).
+the OpenAI image API (`AI_IMAGE_MODEL`, default `gpt-image-2`; if that is unavailable the server tries the other `gpt-image` models the key offers).
 If the provider has no image API, the pages get a colour illustration and you can upload your own pictures.
 "Download PDF" opens `/projects/<id>/catalog?print=1`, which prints the pages at exact A4 size.
 
@@ -47,13 +47,13 @@ Step 9 (Pouya, the chatbot integrator) previews a chat-widget embed snippet (e.g
 on a mock website of the product, on desktop and mobile. The snippet runs in an iframe sandboxed without
 `allow-same-origin`, so the third-party code cannot read the admin's session; in-memory storage/cookies are provided so
 widgets still work. Widget settings (position, colour, message, …) can be edited and the final snippet copied.
-Step 10 (Elnaz, the voice support agent) is a simulated phone call in Farsi. Press the green call button, talk, and Elnaz
+Step 10 (Sahar, the voice support agent) is a simulated phone call in Farsi. Press the green call button, talk, and Sahar
 answers out loud from everything the team learned about the product (analysis, features, journeys, criteria results,
 report and Shida's manual). The browser notices when you stop talking; each turn is one short request to the API
 (speech → text with `AI_STT_MODEL`, default `gpt-4o-transcribe`, with product words as hints; answer with `AI_MODEL`), and each sentence of the
 answer becomes speech in its own request (`AI_TTS_MODEL`, default `gpt-4o-mini-tts`, voice `AI_TTS_VOICE`, default `coral`).
-You can talk over Elnaz to interrupt her or mute the mic. The call screen is voice only (no chat text); after
-hanging up the call is saved with a summary and a list of questions Elnaz could not answer (gaps in the docs or product).
+You can talk over Sahar to interrupt her or mute the mic. The call screen is voice only (no chat text); after
+hanging up the call is saved with a summary and a list of questions Sahar could not answer (gaps in the docs or product).
 The call needs a provider with a speech API (OpenAI); with dargahee the call screen says voice is not available.
 Steps 7–10 are optional and open once the final report exists.
 
@@ -75,9 +75,9 @@ All routes except `/api/health` and `/api/auth/login` need `Authorization: Beare
 | POST | `/api/agents/catalog-image` | Negar (one picture) |
 | POST | `/api/agents/manual-overview` | Shida (support manual: general chapters) |
 | POST | `/api/agents/manual-feature` | Shida (support manual: one feature chapter) |
-| POST | `/api/agents/call-turn` | Elnaz (one call turn: recorded audio or text → transcript + answer) |
-| POST | `/api/agents/call-speech` | Elnaz (one sentence → mp3; 204 if the provider has no speech API) |
-| POST | `/api/agents/call-summary` | Elnaz (call summary + unanswered questions) |
+| POST | `/api/agents/call-turn` | Sahar (one call turn: recorded audio or text → transcript + answer) |
+| POST | `/api/agents/call-speech` | Sahar (one sentence → mp3; 204 if the provider has no speech API) |
+| POST | `/api/agents/call-summary` | Sahar (call summary + unanswered questions) |
 
 ## Database (Supabase Postgres)
 

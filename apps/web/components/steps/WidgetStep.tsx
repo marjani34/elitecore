@@ -6,6 +6,7 @@ import {
   Check,
   CircleCheck,
   CircleX,
+  Clock,
   Code2,
   Copy,
   LoaderCircle,
@@ -334,6 +335,16 @@ function Preview({
               warn
             />
           </div>
+          {widget === "ok" && (
+            <p className="mt-3 flex items-start gap-2 rounded-2xl bg-sky-400/[0.06] px-4 py-3 text-xs leading-6 text-sky-100/85 ring-1 ring-sky-300/15">
+              <Clock className="mt-1 size-3.5 shrink-0 text-sky-300" />
+              <span>
+                پنجره گفت‌وگو از سرور خود ربات بارگذاری می‌شود و در بعضی سرویس‌ها تا <b className="text-white">۳۰ تا ۴۰ ثانیه</b> طول می‌کشد. اگر بعد از
+                زدن آیکون، صفحه سفید یا خاکستری ماند کمی صبر کن؛ اگر باز هم باز نشد، دکمه «اجرای دوباره» را بزن یا آدرس ربات را مستقیم در مرورگر باز کن تا
+                ببینی سرویس ربات در دسترس است یا نه.
+              </span>
+            </p>
+          )}
           {(widget === "fail" || script === "fail") && (
             <div className="mt-3 rounded-2xl border border-amber-400/25 bg-amber-500/[0.07] p-4 text-sm leading-7 text-amber-100">
               <p className="font-bold">چند دلیل رایج:</p>
